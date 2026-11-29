@@ -22,7 +22,6 @@ const CABANG_LIST = [
 
 const serifStyle = { fontFamily: "'Playfair Display', Georgia, serif" };
 
-// Bunyi bel kasir (Web Audio API — tanpa perlu file mp3 eksternal)
 const playNotificationChime = () => {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -54,10 +53,9 @@ const playNotificationChime = () => {
   } catch (e) {}
 };
 
-// Cek apakah pesanan dibuat hari ini
 const isOrderFromToday = (ord) => {
   const rawDate = String(ord.tanggal || ord.created_at || ord.timestamp || ord.waktu || '').trim();
-  if (!rawDate) return true; // Jika server belum menyertakan kolom tanggal, anggap transaksi aktif hari ini
+  if (!rawDate) return true;
   const now = new Date();
   const yyyy = now.getFullYear();
   const mm = String(now.getMonth() + 1).padStart(2, '0');
@@ -65,6 +63,18 @@ const isOrderFromToday = (ord) => {
   const isoToday = `${yyyy}-${mm}-${dd}`;
   const idToday = `${dd}/${mm}/${yyyy}`;
   return rawDate.includes(isoToday) || rawDate.includes(idToday);
+};
+
+// Helper membaca daftar item baik dalam bentuk array maupun JSON string dari Google Sheets
+const parseOrderItems = (itemsField) => {
+  if (Array.isArray(itemsField)) return itemsField;
+  if (typeof itemsField === 'string' && itemsField.trim().startsWith('[')) {
+    try {
+      const parsed = JSON.parse(itemsField);
+      if (Array.isArray(parsed)) return parsed;
+    } catch (e) {}
+  }
+  return null;
 };
 
 export default function AdminPage() {
@@ -91,7 +101,10 @@ export default function AdminPage() {
   const [reservasi, setReservasi] = useState([]);
   const [menuList, setMenuList] = useState([]);
 
-  // QR Generator States (otomatis mengarah ke cabang kasir jika bukan owner)
+  // State khusus cetak struk thermal
+  const [receiptOrder, setReceiptOrder] = useState(null);
+
+  // QR Generator States
   const [qrBranch, setQrBranch] = useState(
     () => (authSession?.role === 'kasir' ? authSession.branchId : 'sukajati')
   );
@@ -100,6 +113,22 @@ export default function AdminPage() {
   const [downloadingMeja, setDownloadingMeja] = useState(null);
 
   const prevBranchOrderCountRef = useRef(null);
+
+  // Reset state struk setelah dialog print browser ditutup
+  useEffect(() => {
+    const handleAfterPrint = () => {
+      setReceiptOrder(null);
+    };
+    window.addEventListener('afterprint', handleAfterPrint);
+    return () => window.removeEventListener('afterprint', handleAfterPrint);
+  }, []);
+
+  const handlePrintReceipt = (orderObj) => {
+    setReceiptOrder(orderObj);
+    setTimeout(() => {
+      window.print();
+    }, 150);
+  };
 
   const handleLogin = (e) => {
     e.preventDefault();
@@ -153,7 +182,6 @@ export default function AdminPage() {
         setReservasi(rsvRes.value.reservasi);
       }
 
-      // Cek apakah ada pesanan baru khusus untuk cabang yang sedang dipantau
       if (authSession && latestOrders.length > 0) {
         const relevantOrders = latestOrders.filter((o) =>
           authSession.role === 'owner'
@@ -181,7 +209,6 @@ export default function AdminPage() {
     if (!authSession) return;
     fetchAllAdminData(false);
 
-    // Auto-refresh setiap 12 detik untuk memantau pesanan masuk secara real-time
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') {
         fetchAllAdminData(true);
@@ -348,7 +375,6 @@ export default function AdminPage() {
             </button>
           </form>
 
-          {/* Panduan PIN Demo untuk Portofolio */}
           <div className="mt-6 pt-4 border-t border-[#EAE2D6] text-left bg-[#F3EDE3] rounded-2xl p-3.5 text-[11px] text-[#5C4D40]">
             <p className="font-bold text-[#1E1611] mb-1.5">🔑 Daftar PIN Akses (Simulasi Demo):</p>
             <div className="grid grid-cols-2 gap-1">
@@ -371,7 +397,6 @@ export default function AdminPage() {
     );
   }
 
-  // Isolasi data: Kasir hanya melihat cabangnya sendiri, Owner melihat sesuai filter
   const activeBranchScope =
     authSession.role === 'kasir' ? authSession.branchName : selectedBranchFilter;
 
@@ -387,7 +412,6 @@ export default function AdminPage() {
       : String(r.cabang || '').toLowerCase().includes(activeBranchScope.toLowerCase())
   );
 
-  // Perhitungan Omzet Hari Ini (dari pesanan berstatus "Selesai" hari ini)
   const completedTodayOrders = filteredOrders.filter(
     (o) => String(o.status || '').toLowerCase() === 'selesai' && isOrderFromToday(o)
   );
@@ -408,21 +432,104 @@ export default function AdminPage() {
     generatedTables.push(String(i).padStart(2, '0'));
   }
 
+  const receiptItemsList = receiptOrder ? parseOrderItems(receiptOrder.items || receiptOrder.items_json) : null;
+
   return (
     <div className="min-h-screen bg-[#F5F1EB] text-[#1E1611] pb-16 print:bg-white print:pb-0">
+      {/* STYLE CETAK DINAMIS: MEMISAHKAN CETAK STRUK THERMAL (58MM) VS CETAK STIKER QR (A4) */}
       <style>{`
         @media print {
           body * { visibility: hidden; }
-          #printable-qr-area, #printable-qr-area * { visibility: visible; }
-          #printable-qr-area {
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 100%;
+          ${
+            receiptOrder
+              ? `
+            #printable-receipt-area, #printable-receipt-area * { visibility: visible; }
+            #printable-receipt-area {
+              position: absolute;
+              left: 0;
+              top: 0;
+              width: 58mm;
+              padding: 4mm;
+              background: #FFFFFF;
+              color: #000000;
+              font-family: 'Courier New', Courier, monospace;
+            }
+          `
+              : `
+            #printable-qr-area, #printable-qr-area * { visibility: visible; }
+            #printable-qr-area {
+              position: absolute;
+              left: 0;
+              top: 0;
+              width: 100%;
+            }
+          `
           }
           .no-print { display: none !important; }
         }
       `}</style>
+
+      {/* AREA TERSEMBUNYI KHUSUS CETAK STRUK THERMAL KASIR (58MM / 80MM) */}
+      {receiptOrder && (
+        <div id="printable-receipt-area" className="hidden print:block text-black text-[11px] leading-snug">
+          <div className="text-center border-b border-dashed border-black pb-2 mb-2">
+            <p className="font-bold text-sm uppercase">TIM KOPI ROASTERY</p>
+            <p className="font-bold uppercase">CABANG {receiptOrder.cabang}</p>
+            <p className="text-[10px]">Kopi Enak, Harga Merakyat</p>
+          </div>
+
+          <div className="border-b border-dashed border-black pb-2 mb-2 space-y-0.5 text-[10px]">
+            <p>No Order : {receiptOrder.order_id}</p>
+            <p>Waktu    : {receiptOrder.waktu || new Date().toLocaleString('id-ID')}</p>
+            <p>Tipe     : {receiptOrder.tipe_order}</p>
+            {receiptOrder.no_meja && receiptOrder.no_meja !== '-' && (
+              <p className="font-bold text-xs">MEJA     : {receiptOrder.no_meja}</p>
+            )}
+            <p>Pemesan  : {receiptOrder.nama_pemesan}</p>
+          </div>
+
+          <div className="border-b border-dashed border-black pb-2 mb-2 space-y-1.5">
+            {receiptItemsList ? (
+              receiptItemsList.map((it, idx) => (
+                <div key={idx}>
+                  <p className="font-bold">{it.nama}</p>
+                  <div className="flex justify-between text-[10px]">
+                    <span>
+                      {it.qty} x Rp {Number(it.harga).toLocaleString('id-ID')}
+                    </span>
+                    <span>Rp {Number(it.harga * it.qty).toLocaleString('id-ID')}</span>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <p>{String(receiptOrder.items || receiptOrder.items_json || '-')}</p>
+            )}
+          </div>
+
+          {receiptOrder.catatan && receiptOrder.catatan !== '-' && (
+            <div className="border-b border-dashed border-black pb-2 mb-2 text-[10px]">
+              <p className="font-bold">CATATAN BARISTA/DAPUR:</p>
+              <p>{receiptOrder.catatan}</p>
+            </div>
+          )}
+
+          <div className="space-y-0.5 mb-3">
+            <div className="flex justify-between font-bold text-xs">
+              <span>TOTAL</span>
+              <span>Rp {Number(receiptOrder.total || 0).toLocaleString('id-ID')}</span>
+            </div>
+            <div className="flex justify-between text-[10px]">
+              <span>Pembayaran</span>
+              <span>{receiptOrder.metode_bayar}</span>
+            </div>
+          </div>
+
+          <div className="text-center border-t border-dashed border-black pt-2 text-[10px]">
+            <p>Terima kasih telah berkunjung!</p>
+            <p>@timkopi.id</p>
+          </div>
+        </div>
+      )}
 
       {/* HEADER PANEL KASIR & OWNER */}
       <header className="no-print sticky top-0 z-30 bg-[#F5F1EB]/95 backdrop-blur-md border-b border-[#E3DBD0]">
@@ -608,7 +715,7 @@ export default function AdminPage() {
 
         {/* TAB 1: PESANAN MASUK */}
         {activeTab === 'orders' && (
-          <div>
+          <div className="no-print">
             {filteredOrders.length === 0 ? (
               <div className="bg-[#FAF7F2] border border-[#E2D9CC] rounded-3xl p-12 text-center">
                 <p className="text-3xl mb-2">🧾</p>
@@ -621,78 +728,89 @@ export default function AdminPage() {
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {filteredOrders.map((ord, idx) => (
-                  <div
-                    key={ord.order_id || idx}
-                    className="bg-[#FAF7F2] border border-[#E2D9CC] rounded-2xl p-5 shadow-xs flex flex-col justify-between"
-                  >
-                    <div>
-                      <div className="flex justify-between items-start gap-2 border-b border-dashed border-[#D6CBB9] pb-3 mb-3">
-                        <div>
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#A86224]">
-                            {ord.cabang} • {ord.tipe_order} {ord.no_meja && ord.no_meja !== '-' ? `(Meja ${ord.no_meja})` : ''}
+                {filteredOrders.map((ord, idx) => {
+                  const parsedItems = parseOrderItems(ord.items || ord.items_json);
+                  return (
+                    <div
+                      key={ord.order_id || idx}
+                      className="bg-[#FAF7F2] border border-[#E2D9CC] rounded-2xl p-5 shadow-xs flex flex-col justify-between"
+                    >
+                      <div>
+                        <div className="flex justify-between items-start gap-2 border-b border-dashed border-[#D6CBB9] pb-3 mb-3">
+                          <div>
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-[#A86224]">
+                              {ord.cabang} • {ord.tipe_order} {ord.no_meja && ord.no_meja !== '-' ? `(Meja ${ord.no_meja})` : ''}
+                            </span>
+                            <h3 className="font-extrabold text-base text-[#1E1611]">
+                              {ord.nama_pemesan} <span className="text-xs font-normal text-[#7A6B5D]">({ord.order_id})</span>
+                            </h3>
+                          </div>
+                          <span
+                            className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${
+                              String(ord.status || '').toLowerCase() === 'selesai'
+                                ? 'bg-[#E9F5EE] text-[#1F7A44]'
+                                : 'bg-[#EFE5D8] text-[#9A561A]'
+                            }`}
+                          >
+                            {ord.status || 'Menunggu'}
                           </span>
-                          <h3 className="font-extrabold text-base text-[#1E1611]">
-                            {ord.nama_pemesan} <span className="text-xs font-normal text-[#7A6B5D]">({ord.order_id})</span>
-                          </h3>
                         </div>
-                        <span
-                          className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${
-                            String(ord.status || '').toLowerCase() === 'selesai'
-                              ? 'bg-[#E9F5EE] text-[#1F7A44]'
-                              : 'bg-[#EFE5D8] text-[#9A561A]'
-                          }`}
-                        >
-                          {ord.status || 'Menunggu'}
-                        </span>
-                      </div>
 
-                      <div className="text-xs text-[#4A3D32] space-y-1 mb-3">
-                        {Array.isArray(ord.items) ? (
-                          ord.items.map((it, i) => (
-                            <p key={i}>
-                              • {it.nama} <strong>({it.qty}x)</strong> — Rp {Number(it.harga * it.qty).toLocaleString('id-ID')}
-                            </p>
-                          ))
-                        ) : (
-                          <p>{String(ord.items || '-')}</p>
+                        <div className="text-xs text-[#4A3D32] space-y-1 mb-3">
+                          {parsedItems ? (
+                            parsedItems.map((it, i) => (
+                              <p key={i}>
+                                • {it.nama} <strong>({it.qty}x)</strong> — Rp {Number(it.harga * it.qty).toLocaleString('id-ID')}
+                              </p>
+                            ))
+                          ) : (
+                            <p>{String(ord.items || ord.items_json || '-')}</p>
+                          )}
+                        </div>
+
+                        {ord.catatan && ord.catatan !== '-' && (
+                          <p className="text-[11px] bg-[#F3EDE3] text-[#5C4D40] px-3 py-1.5 rounded-lg mb-3">
+                            📝 Catatan: {ord.catatan}
+                          </p>
                         )}
                       </div>
 
-                      {ord.catatan && ord.catatan !== '-' && (
-                        <p className="text-[11px] bg-[#F3EDE3] text-[#5C4D40] px-3 py-1.5 rounded-lg mb-3">
-                          📝 Catatan: {ord.catatan}
-                        </p>
-                      )}
-                    </div>
+                      <div className="pt-3 border-t border-[#EAE2D6] flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="text-[10px] text-[#7A6B5D]">{ord.metode_bayar}</p>
+                          <p className="font-extrabold text-sm text-[#1E1611]">
+                            Rp {Number(ord.total || 0).toLocaleString('id-ID')}
+                          </p>
+                        </div>
 
-                    <div className="pt-3 border-t border-[#EAE2D6] flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <p className="text-[10px] text-[#7A6B5D]">{ord.metode_bayar}</p>
-                        <p className="font-extrabold text-sm text-[#1E1611]">
-                          Rp {Number(ord.total || 0).toLocaleString('id-ID')}
-                        </p>
-                      </div>
-
-                      <div className="flex gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleUpdateOrderStatus(ord.order_id, 'Diproses')}
-                          className="bg-[#EFE5D8] hover:bg-[#E2D1BC] text-[#8C4E18] text-xs font-bold px-3 py-1.5 rounded-full transition"
-                        >
-                          ☕ Proses
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleUpdateOrderStatus(ord.order_id, 'Selesai')}
-                          className="bg-[#25A25A] hover:bg-[#1E8A4B] text-white text-xs font-bold px-3 py-1.5 rounded-full transition"
-                        >
-                          ✓ Selesai
-                        </button>
+                        <div className="flex flex-wrap gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handlePrintReceipt(ord)}
+                            title="Cetak Struk Thermal 58mm / 80mm"
+                            className="bg-[#FAF7F2] hover:bg-[#EAE3D8] border border-[#D4C8B8] text-[#1E1611] text-xs font-bold px-3 py-1.5 rounded-full transition"
+                          >
+                            🖨️ Struk
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleUpdateOrderStatus(ord.order_id, 'Diproses')}
+                            className="bg-[#EFE5D8] hover:bg-[#E2D1BC] text-[#8C4E18] text-xs font-bold px-3 py-1.5 rounded-full transition"
+                          >
+                            ☕ Proses
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleUpdateOrderStatus(ord.order_id, 'Selesai')}
+                            className="bg-[#25A25A] hover:bg-[#1E8A4B] text-white text-xs font-bold px-3 py-1.5 rounded-full transition"
+                          >
+                            ✓ Selesai
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -700,7 +818,7 @@ export default function AdminPage() {
 
         {/* TAB 2: RESERVASI */}
         {activeTab === 'reservasi' && (
-          <div>
+          <div className="no-print">
             {filteredReservasi.length === 0 ? (
               <div className="bg-[#FAF7F2] border border-[#E2D9CC] rounded-3xl p-12 text-center">
                 <p className="text-3xl mb-2">📅</p>
@@ -757,7 +875,7 @@ export default function AdminPage() {
 
         {/* TAB 3: STOK MENU */}
         {activeTab === 'stok' && (
-          <div className="bg-[#FAF7F2] border border-[#E2D9CC] rounded-3xl p-5 sm:p-6">
+          <div className="no-print bg-[#FAF7F2] border border-[#E2D9CC] rounded-3xl p-5 sm:p-6">
             <div className="mb-4">
               <h2 style={serifStyle} className="text-xl font-bold text-[#1E1611]">
                 Kontrol Ketersediaan Menu
@@ -820,7 +938,10 @@ export default function AdminPage() {
               </div>
               <button
                 type="button"
-                onClick={() => window.print()}
+                onClick={() => {
+                  setReceiptOrder(null);
+                  setTimeout(() => window.print(), 100);
+                }}
                 className="bg-[#1E1611] hover:bg-[#A86224] text-[#FAF7F2] font-bold text-xs px-4 py-2.5 rounded-full transition flex items-center gap-1.5 shadow-sm shrink-0"
               >
                 <span>🖨️</span> Cetak Semua / Simpan PDF ({generatedTables.length} Meja)

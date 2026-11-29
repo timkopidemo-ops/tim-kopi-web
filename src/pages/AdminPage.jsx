@@ -47,7 +47,7 @@ const playNotificationChime = () => {
     gain2.gain.setValueAtTime(0.2, now + 0.15);
     gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
     osc2.connect(gain2);
-    gain2.connect(ctx.destination);
+    osc2.connect(ctx.destination);
     osc2.start(now + 0.15);
     osc2.stop(now + 0.6);
   } catch (e) {}
@@ -126,6 +126,7 @@ export default function AdminPage() {
 
   const [loading, setLoading] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [deletingOrderId, setDeletingOrderId] = useState(null);
 
   const [orders, setOrders] = useState([]);
   const [reservasi, setReservasi] = useState([]);
@@ -262,6 +263,38 @@ export default function AdminPage() {
         status: newStatus,
       });
     } catch (e) {}
+  };
+
+  const handleDeleteOrder = async (orderObj) => {
+    const orderId = orderObj?.order_id;
+    if (!orderId) return;
+
+    const confirmed = window.confirm(
+      `Hapus pesanan ${orderId} atas nama "${orderObj.nama_pemesan || '-'}"? Tindakan ini akan menghapus data pesanan.`
+    );
+    if (!confirmed) return;
+
+    const previousOrders = orders;
+    setDeletingOrderId(orderId);
+    setOrders((prev) => prev.filter((o) => o.order_id !== orderId));
+
+    try {
+      const res = await timKopiApi.postAction({
+        action: 'deleteOrder',
+        order_id: orderId,
+      });
+      if (res?.error) {
+        alert('Gagal menghapus pesanan: ' + res.error);
+        setOrders(previousOrders);
+      } else {
+        prevBranchOrderCountRef.current = null;
+      }
+    } catch (e) {
+      alert('Terjadi kendala saat menghapus pesanan.');
+      setOrders(previousOrders);
+    } finally {
+      setDeletingOrderId(null);
+    }
   };
 
   const handleUpdateReservasiStatus = async (bookingCode, newStatus) => {
@@ -830,6 +863,7 @@ export default function AdminPage() {
               <div className="max-h-[64vh] overflow-y-auto pr-1 grid grid-cols-1 md:grid-cols-2 gap-4">
                 {displayedOrders.map((ord, idx) => {
                   const parsedItems = parseOrderItems(ord.items || ord.items_json);
+                  const isDeleting = deletingOrderId === ord.order_id;
                   return (
                     <div
                       key={ord.order_id || idx}
@@ -905,6 +939,15 @@ export default function AdminPage() {
                             className="bg-[#25A25A] hover:bg-[#1E8A4B] text-white text-xs font-bold px-3 py-1.5 rounded-full transition"
                           >
                             ✓ Selesai
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isDeleting}
+                            onClick={() => handleDeleteOrder(ord)}
+                            title="Hapus Pesanan"
+                            className="bg-[#FBEAEA] hover:bg-[#F5D6D6] border border-[#EBC2C2] text-[#B83232] text-xs font-bold px-2.5 py-1.5 rounded-full transition disabled:opacity-60"
+                          >
+                            {isDeleting ? '...' : '🗑️ Hapus'}
                           </button>
                         </div>
                       </div>

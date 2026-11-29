@@ -133,6 +133,14 @@ const checkBranchOpenNow = (cabang) => {
   }
 };
 
+const isMenuAvailableForBranch = (item, branchId) => {
+  const map = item?.stockByBranch;
+  if (map && branchId && Object.prototype.hasOwnProperty.call(map, branchId)) {
+    return Boolean(map[branchId]);
+  }
+  return Boolean(item?.tersedia);
+};
+
 const serifStyle = { fontFamily: "'Playfair Display', Georgia, serif" };
 
 export default function HomePage() {
@@ -200,6 +208,7 @@ export default function HomePage() {
                 : ['Signature', 'Kopi', 'Non-Kopi', 'Coffee'].includes(m.kategori)
                 ? ['ICE', 'HOT']
                 : [],
+              stockByBranch: m.stockByBranch && typeof m.stockByBranch === 'object' ? m.stockByBranch : null,
               tersedia: String(m.tersedia).toUpperCase() !== 'FALSE',
             }))
           );
@@ -272,7 +281,7 @@ export default function HomePage() {
   };
 
   const addToCart = (item) => {
-    if (!item.tersedia) return;
+    if (!isMenuAvailableForBranch(item, activeBranchObj?.id)) return;
     const variant = getActiveVariant(item);
     const cartKey = variant ? `${item.id}__${variant}` : item.id;
     const displayName = variant ? `${item.nama} (${variant})` : item.nama;
@@ -452,7 +461,6 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen bg-[#F5F1EB] text-[#1E1611] selection:bg-[#C87A32] selection:text-white">
-      {/* HEADER EDITORIAL WARM CREAM */}
       <header className="sticky top-0 z-30 bg-[#F5F1EB]/95 backdrop-blur-md border-b border-[#E3DBD0]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
           <button
@@ -500,9 +508,6 @@ export default function HomePage() {
         </div>
       </header>
 
-      {/* ===================================================================== */}
-      {/* TAMPILAN 1: LANDING PILIH 4 CABANG (SAAT BELUM PILIH CABANG & NON-QR) */}
-      {/* ===================================================================== */}
       {!activeBranchObj ? (
         <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-20">
           <div className="text-center max-w-2xl mx-auto mb-10">
@@ -517,7 +522,6 @@ export default function HomePage() {
             </p>
           </div>
 
-          {/* GRID 4 KARTU FOTO CABANG */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {branches.map((branch) => {
               const openNow = checkBranchOpenNow(branch);
@@ -582,11 +586,7 @@ export default function HomePage() {
           </div>
         </main>
       ) : (
-        /* ===================================================================== */
-        /* TAMPILAN 2: HALAMAN CABANG TERPILIH (MENU + STRUK + RESERVASI)        */
-        /* ===================================================================== */
         <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 pb-28 lg:pb-16">
-          {/* BANNER IDENTITAS CABANG AKTIF */}
           <div className="bg-[#FAF7F2] border border-[#E2D9CC] rounded-3xl overflow-hidden mb-6 shadow-sm">
             <div className="grid grid-cols-1 md:grid-cols-12">
               <div className="md:col-span-4 h-48 md:h-auto bg-[#E5DDD0] relative">
@@ -624,7 +624,6 @@ export default function HomePage() {
                   </p>
                 </div>
 
-                {/* MODE PEMESANAN & LINK MAPS */}
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#EAE2D6]">
                   {isQrTableMode ? (
                     <div className="inline-flex items-center gap-2 bg-[#E9F5EE] border border-[#B8DEC7] text-[#1B6B3B] text-xs font-bold px-4 py-2 rounded-full">
@@ -670,7 +669,6 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* NAVIGASI UTAMA: MENU VS RESERVASI */}
           <div className="flex gap-2 bg-[#EAE3D8] p-1.5 rounded-2xl border border-[#DFD6C7] max-w-md mb-6">
             <button
               type="button"
@@ -696,7 +694,6 @@ export default function HomePage() {
             </button>
           </div>
 
-          {/* TAB 1: MENU ALA BUKU MENU KAFE + STRUK PESANAN STICKY DI KANAN */}
           {activeTab === 'menu' && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               <div className="lg:col-span-8">
@@ -728,6 +725,7 @@ export default function HomePage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   {filteredMenu.map((item) => {
+                    const isAvailable = isMenuAvailableForBranch(item, activeBranchObj?.id);
                     const activeVar = getActiveVariant(item);
                     const cartKey = activeVar ? `${item.id}__${activeVar}` : item.id;
                     const inCart = cart.find((c) => c.cartKey === cartKey);
@@ -736,7 +734,7 @@ export default function HomePage() {
                       <div
                         key={item.id}
                         className={`bg-[#FAF7F2] border rounded-2xl p-4 flex flex-col justify-between transition ${
-                          !item.tersedia
+                          !isAvailable
                             ? 'border-[#E5DDD0] opacity-55'
                             : 'border-[#E2D9CC] hover:border-[#B86B28] shadow-xs'
                         }`}
@@ -746,7 +744,7 @@ export default function HomePage() {
                             <span className="text-[10px] font-bold uppercase tracking-wider text-[#8C7A6B]">
                               {item.kategori}
                             </span>
-                            {!item.tersedia ? (
+                            {!isAvailable ? (
                               <span className="bg-[#FBEAEA] text-[#B83232] text-[10px] font-bold px-2 py-0.5 rounded-full">
                                 Habis
                               </span>
@@ -789,7 +787,7 @@ export default function HomePage() {
                             Rp {Number(item.harga).toLocaleString('id-ID')}
                           </span>
 
-                          {!item.tersedia ? (
+                          {!isAvailable ? (
                             <span className="text-xs text-[#9A8B7C] font-semibold">Stok Kosong</span>
                           ) : inCart ? (
                             <div className="flex items-center gap-2 bg-[#EFE8DD] border border-[#D4C7B4] rounded-full px-2 py-1">
@@ -825,7 +823,6 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* PANEL STRUK PESANAN STICKY DESKTOP */}
               <aside className="hidden lg:block lg:col-span-4 sticky top-24">
                 <div className="bg-[#FAF7F2] border border-[#DFD6C7] rounded-3xl p-5 shadow-sm">
                   <div className="border-b border-dashed border-[#D6CBB9] pb-3.5 mb-4">
@@ -904,7 +901,6 @@ export default function HomePage() {
             </div>
           )}
 
-          {/* TAB 2: RESERVASI TEMPAT & #BUKBER */}
           {activeTab === 'reservasi' && (
             <div className="bg-[#FAF7F2] border border-[#E2D9CC] rounded-3xl p-6 sm:p-8 max-w-2xl mx-auto shadow-sm">
               <span className="text-xs font-bold uppercase tracking-widest text-[#A86224]">
@@ -1038,7 +1034,6 @@ export default function HomePage() {
         </main>
       )}
 
-      {/* FLOATING CART BAR KHUSUS LAYAR HP/TABLET */}
       {activeBranchObj && (
         <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-[#FAF7F2]/95 backdrop-blur-md border-t border-[#DFD6C7] shadow-lg z-40">
           <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
@@ -1066,7 +1061,6 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* MODAL CHECKOUT STRUK */}
       {isCartOpen && activeBranchObj && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50">
           <div className="bg-[#FAF7F2] border border-[#DFD6C7] rounded-3xl max-w-md w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl">
@@ -1253,7 +1247,6 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* MODAL SUKSES ORDER */}
       {orderSuccess && (
         <div className="fixed inset-0 bg-black/65 flex items-center justify-center p-4 z-50">
           <div className="bg-[#FAF7F2] border border-[#DFD6C7] rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
@@ -1289,7 +1282,6 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* MODAL SUKSES RESERVASI */}
       {rsvSuccess && (
         <div className="fixed inset-0 bg-black/65 flex items-center justify-center p-4 z-50">
           <div className="bg-[#FAF7F2] border border-[#DFD6C7] rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">

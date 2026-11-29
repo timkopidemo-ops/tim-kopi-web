@@ -1,41 +1,94 @@
 import React, { useState, useEffect } from 'react';
 import { timKopiApi } from '../gasApi';
 
-const DRAFT_KEY = "timkopi_checkout_draft_v1";
+const DRAFT_KEY = "timkopi_checkout_draft_v2";
 const DEFAULT_WA = "6282298976387";
 
+const LOGO_URL = "/logo tim kopi.jpeg";
+
 const FALLBACK_CABANG = [
-  { id: 'tpk-vintage', nama: 'TPK Vintage', jam_buka: '10:00', jam_tutup: '23:00', wa_admin: DEFAULT_WA, alamat: 'TPK Vintage, Indramayu', status: 'BUKA', maps_url: 'https://www.google.com/maps/search/Tim+Kopi+TPK+Vintage+Indramayu' },
-  { id: 'sukajati', nama: 'Sukajati', jam_buka: '14:00', jam_tutup: '23:00', wa_admin: DEFAULT_WA, alamat: 'Sukajati, Haurgeulis, Indramayu', status: 'BUKA', maps_url: 'https://www.google.com/maps/search/Tim+Kopi+Sukajati+Indramayu' },
-  { id: 'wanguk', nama: 'Wanguk', jam_buka: '14:00', jam_tutup: '23:00', wa_admin: DEFAULT_WA, alamat: 'Wanguk, Anjatan, Indramayu', status: 'BUKA', maps_url: 'https://www.google.com/maps/search/Tim+Kopi+Wanguk+Indramayu' },
-  { id: 'cipancuh', nama: 'Cipancuh', jam_buka: '16:30', jam_tutup: '24:00', wa_admin: DEFAULT_WA, alamat: 'Cipancuh, Haurgeulis, Indramayu', status: 'BUKA', maps_url: 'https://www.google.com/maps/search/Tim+Kopi+Cipancuh+Indramayu' },
+  {
+    id: 'sukajati',
+    nama: 'Sukajati',
+    tag: 'CABANG UTAMA',
+    jam_buka: '14:00',
+    jam_tutup: '23:00',
+    wa_admin: DEFAULT_WA,
+    alamat: 'Sukajati, Haurgeulis, Indramayu',
+    deskripsi: 'Ruang lega dengan suasana hangat, area indoor & outdoor, Wi-Fi cepat, dan menu lengkap.',
+    image: '/Tim Kopi Sukajati.jpeg',
+    status: 'BUKA',
+    maps_url: 'https://www.google.com/maps/search/Tim+Kopi+Sukajati+Indramayu',
+  },
+  {
+    id: 'tpk-vintage',
+    nama: 'TPK Vintage',
+    tag: 'VINTAGE ROASTERY',
+    jam_buka: '10:00',
+    jam_tutup: '23:00',
+    wa_admin: DEFAULT_WA,
+    alamat: 'TPK Vintage, Indramayu',
+    deskripsi: 'Konsep klasik nyaman untuk ngopi pagi, kerja santai, hingga kumpul sore.',
+    image: '/Tim Kopi TPK.jpeg',
+    status: 'BUKA',
+    maps_url: 'https://www.google.com/maps/search/Tim+Kopi+TPK+Vintage+Indramayu',
+  },
+  {
+    id: 'express-cipancuh',
+    nama: "Express x Nge'es",
+    tag: 'GRAB & CHILL',
+    jam_buka: '16:30',
+    jam_tutup: '24:00',
+    wa_admin: DEFAULT_WA,
+    alamat: 'Cipancuh, Haurgeulis, Indramayu',
+    deskripsi: 'Sajian cepat nan menyegarkan untuk teman nongkrong malam dan take-away praktis.',
+    image: "/Tim Kopi Express x Nge'es.jpeg",
+    status: 'BUKA',
+    maps_url: 'https://www.google.com/maps/search/Tim+Kopi+Cipancuh+Indramayu',
+  },
+  {
+    id: 'wanguk',
+    nama: 'Wanguk',
+    tag: 'COZY SPOT',
+    jam_buka: '14:00',
+    jam_tutup: '23:00',
+    wa_admin: DEFAULT_WA,
+    alamat: 'Wanguk, Anjatan, Indramayu',
+    deskripsi: 'Tempat singgah favorit dengan racikan kopi pilihan dan aneka rice bowl hangat.',
+    image: '/Tim Kopi Wanguk.jpeg',
+    status: 'BUKA',
+    maps_url: 'https://www.google.com/maps/search/Tim+Kopi+Wanguk+Indramayu',
+  },
 ];
 
 const FALLBACK_MENU = [
-  { id: 'DRK-01', nama: 'Choco Latte Crumble', kategori: 'Signature', harga: 18000, deskripsi: 'Perpaduan cokelat creamy dengan topping KitKat crumble', badge: 'NEW MENU', tersedia: true },
-  { id: 'DRK-02', nama: 'Pistachio Latte', kategori: 'Signature', harga: 20000, deskripsi: 'Espresso dengan susu lembut dan saus pistachio autentik', badge: 'NEW MENU', tersedia: true },
-  { id: 'DRK-03', nama: 'Pistachio Creamy', kategori: 'Signature', harga: 18000, deskripsi: 'Minuman non-kopi rasa pistachio manis dan gurih', badge: 'FAVORIT', tersedia: true },
-  { id: 'DRK-04', nama: 'Kopi Susu Tim Kopi', kategori: 'Coffee', harga: 15000, deskripsi: 'Kopi susu gula aren khas Tim Kopi Roastery', badge: 'BEST SELLER', tersedia: true },
-  { id: 'RB-01', nama: 'Katsu Saus Teriyaki', kategori: 'Rice Bowl', harga: 19000, deskripsi: 'Chicken katsu dengan saus teriyaki dan nasi', badge: '19K', tersedia: true },
-  { id: 'RB-02', nama: 'Katsu Saus + Mayo', kategori: 'Rice Bowl', harga: 19000, deskripsi: 'Chicken katsu dengan saus + mayones dan nasi', badge: '19K', tersedia: true },
-  { id: 'RB-03', nama: 'Katsu Saus BBQ', kategori: 'Rice Bowl', harga: 19000, deskripsi: 'Chicken katsu dengan saus BBQ pedas dan nasi', badge: '19K', tersedia: true },
-  { id: 'RB-04', nama: 'Katsu Saus Lada Hitam', kategori: 'Rice Bowl', harga: 19000, deskripsi: 'Chicken katsu dengan saus lada hitam dan nasi', badge: '19K', tersedia: true },
-  { id: 'RB-05', nama: 'Paru Oseng Mercon', kategori: 'Rice Bowl', harga: 19000, deskripsi: 'Paru oseng dengan saus mercon pedas dan nasi', badge: 'PEDAS', tersedia: true },
-  { id: 'RB-06', nama: 'Sosis Baso Mercon', kategori: 'Rice Bowl', harga: 19000, deskripsi: 'Sosis baso dengan saus mercon pedas dan nasi', badge: '19K', tersedia: true },
-  { id: 'RB-07', nama: 'Ayam Mercon', kategori: 'Rice Bowl', harga: 19000, deskripsi: 'Daging ayam dengan saus mercon pedas dan nasi', badge: 'FAVORIT', tersedia: true },
-  { id: 'RB-08', nama: 'Ayam Teriyaki', kategori: 'Rice Bowl', harga: 19000, deskripsi: 'Daging ayam dengan saus teriyaki dan nasi', badge: '19K', tersedia: true },
-  { id: 'RB-09', nama: 'Ayam Sambel Ijo', kategori: 'Rice Bowl', harga: 19000, deskripsi: 'Daging ayam dengan sambal rawit ijo pedas dan nasi', badge: '19K', tersedia: true },
-  { id: 'RB-10', nama: 'Chicken Pop Saus Teriyaki', kategori: 'Rice Bowl', harga: 19000, deskripsi: 'Chicken pop dengan saus teriyaki dan nasi', badge: '19K', tersedia: true },
-  { id: 'RB-11', nama: 'Chicken Pop Saus + Mayo', kategori: 'Rice Bowl', harga: 19000, deskripsi: 'Chicken pop dengan saus + mayo dan nasi', badge: '19K', tersedia: true },
-  { id: 'RB-12', nama: 'Chicken Pop Saus BBQ', kategori: 'Rice Bowl', harga: 19000, deskripsi: 'Chicken pop dengan saus BBQ dan nasi', badge: '19K', tersedia: true },
-  { id: 'RB-13', nama: 'Chicken Pop Saus Lada Hitam', kategori: 'Rice Bowl', harga: 19000, deskripsi: 'Chicken pop dengan saus lada hitam dan nasi', badge: '19K', tersedia: true },
-  { id: 'RB-14', nama: 'Cumi Sambal Ijo', kategori: 'Rice Bowl', harga: 25000, deskripsi: 'Cumi asin dengan sambal ijo rawit pedas dan nasi', badge: '25K', tersedia: true },
-  { id: 'RB-15', nama: 'Cumi Sambal Mercon', kategori: 'Rice Bowl', harga: 25000, deskripsi: 'Cumi asin dengan sambal mercon pedas dan nasi', badge: '25K', tersedia: true },
-  { id: 'RB-16', nama: 'Beef Teriyaki', kategori: 'Rice Bowl', harga: 30000, deskripsi: 'Daging sapi slice dengan saus teriyaki dan nasi', badge: '30K', tersedia: true },
-  { id: 'RB-17', nama: 'Beef Mercon', kategori: 'Rice Bowl', harga: 30000, deskripsi: 'Daging sapi slice dengan sambal mercon pedas dan nasi', badge: '30K', tersedia: true },
-  { id: 'RB-18', nama: 'Beef Sambal Ijo', kategori: 'Rice Bowl', harga: 30000, deskripsi: 'Daging sapi slice dengan sambal ijo rawit pedas dan nasi', badge: '30K', tersedia: true },
-  { id: 'SNK-01', nama: 'Dimsum Kuah', kategori: 'Snack', harga: 15000, deskripsi: 'Dimsum hangat dengan kuah chili oil gurih pedas', badge: 'FAVORIT', tersedia: true },
-  { id: 'SNK-02', nama: 'Cireng Bumbu Rujak', kategori: 'Snack', harga: 12000, deskripsi: 'Cireng renyah lengkap dengan saus rujak manis pedas', badge: 'SNACK', tersedia: true },
+  { id: 'DRK-01', nama: 'Choco Latte Crumble', kategori: 'Signature', harga: 18000, deskripsi: 'Perpaduan cokelat creamy dengan topping KitKat crumble', badge: 'NEW MENU', variants: ['ICE', 'HOT'], tersedia: true },
+  { id: 'DRK-02', nama: 'Pistachio Latte', kategori: 'Signature', harga: 20000, deskripsi: 'Espresso dengan susu lembut dan saus pistachio autentik', badge: 'NEW MENU', variants: ['ICE', 'HOT'], tersedia: true },
+  { id: 'DRK-03', nama: 'Pistachio Creamy', kategori: 'Non-Kopi', harga: 18000, deskripsi: 'Minuman non-kopi rasa pistachio manis dan gurih', badge: 'FAVORIT', variants: ['ICE'], tersedia: true },
+  { id: 'DRK-04', nama: 'Tim Kopi Susu', kategori: 'Kopi', harga: 15000, deskripsi: 'Kopi susu gula aren khas Tim Kopi Roastery', badge: 'BEST SELLER', variants: ['ICE', 'HOT'], tersedia: true },
+  { id: 'DRK-05', nama: 'Cappuccino', kategori: 'Kopi', harga: 16000, deskripsi: 'Espresso pilihan dengan steamed milk lembut dan foam tebal', badge: '', variants: ['ICE', 'HOT'], tersedia: true },
+  { id: 'DRK-06', nama: 'Matcha Latte', kategori: 'Non-Kopi', harga: 17000, deskripsi: 'Pure ceremonial matcha dengan susu segar creamy', badge: '', variants: ['ICE', 'HOT'], tersedia: true },
+  { id: 'RB-01', nama: 'Katsu Saus Teriyaki', kategori: 'Rice Bowl', harga: 19000, deskripsi: 'Chicken katsu renyah dengan saus teriyaki gurih dan nasi hangat', badge: '19K', variants: [], tersedia: true },
+  { id: 'RB-02', nama: 'Katsu Saus + Mayo', kategori: 'Rice Bowl', harga: 19000, deskripsi: 'Chicken katsu dengan saus spesial dan mayones creamy', badge: '19K', variants: [], tersedia: true },
+  { id: 'RB-03', nama: 'Katsu Saus BBQ', kategori: 'Rice Bowl', harga: 19000, deskripsi: 'Chicken katsu dengan saus BBQ smoky pedas manis', badge: '19K', variants: [], tersedia: true },
+  { id: 'RB-04', nama: 'Katsu Saus Lada Hitam', kategori: 'Rice Bowl', harga: 19000, deskripsi: 'Chicken katsu dengan saus lada hitam aromatik', badge: '19K', variants: [], tersedia: true },
+  { id: 'RB-05', nama: 'Paru Oseng Mercon', kategori: 'Rice Bowl', harga: 19000, deskripsi: 'Paru sapi empuk dioseng bumbu mercon pedas nampol', badge: 'PEDAS', variants: [], tersedia: true },
+  { id: 'RB-06', nama: 'Sosis Baso Mercon', kategori: 'Rice Bowl', harga: 19000, deskripsi: 'Potongan sosis dan bakso dengan tumisan sambal mercon', badge: '19K', variants: [], tersedia: true },
+  { id: 'RB-07', nama: 'Ayam Mercon', kategori: 'Rice Bowl', harga: 19000, deskripsi: 'Daging ayam fillet dengan sambal mercon pedas gurih', badge: 'FAVORIT', variants: [], tersedia: true },
+  { id: 'RB-08', nama: 'Ayam Teriyaki', kategori: 'Rice Bowl', harga: 19000, deskripsi: 'Potongan ayam lembut dimasak dengan saus teriyaki Jepang', badge: '19K', variants: [], tersedia: true },
+  { id: 'RB-09', nama: 'Ayam Sambel Ijo', kategori: 'Rice Bowl', harga: 19000, deskripsi: 'Ayam suwir/potong dengan sambal cabai rawit hijau segar', badge: '19K', variants: [], tersedia: true },
+  { id: 'RB-10', nama: 'Chicken Pop Saus Teriyaki', kategori: 'Rice Bowl', harga: 19000, deskripsi: 'Bite-size chicken pop renyah siram saus teriyaki', badge: '19K', variants: [], tersedia: true },
+  { id: 'RB-11', nama: 'Chicken Pop Saus + Mayo', kategori: 'Rice Bowl', harga: 19000, deskripsi: 'Chicken pop gurih dengan paduan saus dan mayo', badge: '19K', variants: [], tersedia: true },
+  { id: 'RB-12', nama: 'Chicken Pop Saus BBQ', kategori: 'Rice Bowl', harga: 19000, deskripsi: 'Chicken pop renyah berbalut saus BBQ', badge: '19K', variants: [], tersedia: true },
+  { id: 'RB-13', nama: 'Chicken Pop Saus Lada Hitam', kategori: 'Rice Bowl', harga: 19000, deskripsi: 'Chicken pop renyah dengan siraman saus lada hitam', badge: '19K', variants: [], tersedia: true },
+  { id: 'RB-14', nama: 'Cumi Sambal Ijo', kategori: 'Rice Bowl', harga: 25000, deskripsi: 'Cumi gurih tumis sambal hijau pedas segar', badge: '25K', variants: [], tersedia: true },
+  { id: 'RB-15', nama: 'Cumi Sambal Mercon', kategori: 'Rice Bowl', harga: 25000, deskripsi: 'Cumi tumis cabai mercon pedas menggugah selera', badge: '25K', variants: [], tersedia: true },
+  { id: 'RB-16', nama: 'Beef Teriyaki', kategori: 'Rice Bowl', harga: 30000, deskripsi: 'Irisan daging sapi premium dengan saus teriyaki', badge: '30K', variants: [], tersedia: true },
+  { id: 'RB-17', nama: 'Beef Mercon', kategori: 'Rice Bowl', harga: 30000, deskripsi: 'Daging sapi slice pedas bumbu mercon', badge: '30K', variants: [], tersedia: true },
+  { id: 'RB-18', nama: 'Beef Sambal Ijo', kategori: 'Rice Bowl', harga: 30000, deskripsi: 'Daging sapi slice lembut dengan sambal cabai hijau', badge: '30K', variants: [], tersedia: true },
+  { id: 'SNK-01', nama: 'Dimsum Kuah', kategori: 'Makanan & Snack', harga: 15000, deskripsi: 'Dimsum ayam hangat dengan siraman kuah chili oil gurih', badge: 'FAVORIT', variants: [], tersedia: true },
+  { id: 'SNK-02', nama: 'Cireng Bumbu Rujak', kategori: 'Makanan & Snack', harga: 12000, deskripsi: 'Cireng renyah di luar kenyal di dalam dengan bumbu rujak', badge: 'SNACK', variants: [], tersedia: true },
+  { id: 'SNK-03', nama: 'Croissant Almond', kategori: 'Makanan & Snack', harga: 18000, deskripsi: 'Pastry renyah berlapis dengan topping almond panggang', badge: '', variants: [], tersedia: true },
 ];
 
 const isManualPageReload = () => {
@@ -80,6 +133,8 @@ const checkBranchOpenNow = (cabang) => {
   }
 };
 
+const serifStyle = { fontFamily: "'Playfair Display', Georgia, serif" };
+
 export default function HomePage() {
   const urlParams = new URLSearchParams(window.location.search);
   const qrCabangParam = (urlParams.get('cabang') || '').toLowerCase().trim();
@@ -89,16 +144,19 @@ export default function HomePage() {
   const [initialDraft] = useState(() => loadDraft());
   const [branches, setBranches] = useState(FALLBACK_CABANG);
   const [menuList, setMenuList] = useState(FALLBACK_MENU);
+
+  const [selectedBranchId, setSelectedBranchId] = useState(
+    () => qrCabangParam || initialDraft?.selectedBranchId || ''
+  );
   const [activeTab, setActiveTab] = useState('menu');
   const [selectedCategory, setSelectedCategory] = useState('Semua');
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedVariants, setSelectedVariants] = useState({});
 
-  // Order & Cart States
-  const [selectedBranchId, setSelectedBranchId] = useState(
-    () => qrCabangParam || initialDraft?.selectedBranchId || 'tpk-vintage'
-  );
   const [tableNumber, setTableNumber] = useState(() => qrMejaParam || initialDraft?.tableNumber || '');
-  const [orderType, setOrderType] = useState(() => (isQrTableMode ? 'Dine-In (QR Meja)' : initialDraft?.orderType || 'Take-Away'));
+  const [orderType, setOrderType] = useState(() =>
+    isQrTableMode ? 'Dine-In (QR Meja)' : initialDraft?.orderType || 'Take-Away'
+  );
   const [cart, setCart] = useState(() => initialDraft?.cart || []);
   const [isCartOpen, setIsCartOpen] = useState(() => Boolean(initialDraft?.isCartOpen));
   const [customerName, setCustomerName] = useState(() => initialDraft?.customerName || '');
@@ -109,8 +167,6 @@ export default function HomePage() {
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState(null);
 
-  // Reservasi States
-  const [rsvBranch, setRsvBranch] = useState(qrCabangParam || 'tpk-vintage');
   const [rsvArea, setRsvArea] = useState('Indoor');
   const [rsvDate, setRsvDate] = useState('');
   const [rsvTime, setRsvTime] = useState('17:30');
@@ -126,18 +182,30 @@ export default function HomePage() {
     const fetchInit = async () => {
       try {
         const res = await timKopiApi.getInitData();
-        if (Array.isArray(res?.cabang) && res.cabang.length > 0) setBranches(res.cabang);
+        if (Array.isArray(res?.cabang) && res.cabang.length > 0) {
+          setBranches((prev) =>
+            res.cabang.map((srv) => {
+              const localMatch = prev.find((p) => String(p.id).toLowerCase() === String(srv.id).toLowerCase()) || {};
+              return { ...localMatch, ...srv };
+            })
+          );
+        }
         if (Array.isArray(res?.menu) && res.menu.length > 0) {
           setMenuList(
             res.menu.map((m) => ({
               ...m,
               harga: Number(m.harga || 0),
+              variants: Array.isArray(m.variants)
+                ? m.variants
+                : ['Signature', 'Kopi', 'Non-Kopi', 'Coffee'].includes(m.kategori)
+                ? ['ICE', 'HOT']
+                : [],
               tersedia: String(m.tersedia).toUpperCase() !== 'FALSE',
             }))
           );
         }
       } catch (err) {
-        // Gunakan fallback data jika offline
+        // Tetap gunakan data bawaan jika offline
       }
     };
     fetchInit();
@@ -145,7 +213,8 @@ export default function HomePage() {
 
   useEffect(() => {
     try {
-      const hasContent = cart.length > 0 || customerName.trim() !== '' || customerWa.trim() !== '' || isCartOpen;
+      const hasContent =
+        cart.length > 0 || customerName.trim() !== '' || customerWa.trim() !== '' || isCartOpen;
       if (!hasContent) {
         localStorage.removeItem(DRAFT_KEY);
         return;
@@ -167,7 +236,25 @@ export default function HomePage() {
     } catch (e) {}
   }, [selectedBranchId, tableNumber, orderType, cart, isCartOpen, customerName, customerWa, orderNote, paymentMethod]);
 
-  const activeBranchObj = branches.find((b) => String(b.id).toLowerCase() === String(selectedBranchId).toLowerCase()) || branches[0];
+  const activeBranchObj =
+    branches.find((b) => String(b.id).toLowerCase() === String(selectedBranchId).toLowerCase()) || null;
+
+  const handleSelectBranchCard = (branchId) => {
+    if (selectedBranchId && selectedBranchId !== branchId && cart.length > 0) {
+      const ok = window.confirm('Ganti cabang akan mengosongkan keranjang sebelumnya. Lanjutkan?');
+      if (!ok) return;
+      setCart([]);
+    }
+    setSelectedBranchId(branchId);
+    setActiveTab('menu');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleBackToBranchSelector = () => {
+    if (isQrTableMode) return;
+    setSelectedBranchId('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const categories = ['Semua', ...Array.from(new Set(menuList.map((m) => m.kategori)))];
 
@@ -179,23 +266,32 @@ export default function HomePage() {
     return matchCat && matchSearch;
   });
 
+  const getActiveVariant = (item) => {
+    if (!item.variants || item.variants.length === 0) return '';
+    return selectedVariants[item.id] || item.variants[0];
+  };
+
   const addToCart = (item) => {
     if (!item.tersedia) return;
+    const variant = getActiveVariant(item);
+    const cartKey = variant ? `${item.id}__${variant}` : item.id;
+    const displayName = variant ? `${item.nama} (${variant})` : item.nama;
+
     setCart((prev) => {
-      const existingIdx = prev.findIndex((c) => c.id === item.id);
+      const existingIdx = prev.findIndex((c) => c.cartKey === cartKey);
       if (existingIdx > -1) {
         const updated = [...prev];
         updated[existingIdx] = { ...updated[existingIdx], qty: updated[existingIdx].qty + 1 };
         return updated;
       }
-      return [...prev, { ...item, qty: 1 }];
+      return [...prev, { ...item, cartKey, nama: displayName, qty: 1 }];
     });
   };
 
-  const updateQty = (id, delta) => {
+  const updateQty = (cartKey, delta) => {
     setCart((prev) =>
       prev
-        .map((item) => (item.id === id ? { ...item, qty: item.qty + delta } : item))
+        .map((item) => (item.cartKey === cartKey ? { ...item, qty: item.qty + delta } : item))
         .filter((item) => item.qty > 0)
     );
   };
@@ -307,12 +403,12 @@ export default function HomePage() {
     }
 
     setSubmittingRsv(true);
-    const branchObj = branches.find((b) => String(b.id) === String(rsvBranch)) || branches[0];
+    const branchObj = activeBranchObj || branches[0];
 
     try {
       const res = await timKopiApi.postAction({
         action: 'createReservasi',
-        cabang: branchObj?.nama || rsvBranch,
+        cabang: branchObj?.nama,
         area: rsvArea,
         tanggal_acara: rsvDate,
         jam_acara: rsvTime,
@@ -325,7 +421,7 @@ export default function HomePage() {
 
       const bookingCode = res?.kode_booking || `RSV-${Math.floor(1000 + Math.random() * 9000)}`;
       const waMsg =
-        `Halo Admin Reservasi *Tim Kopi*! ☕✨\n` +
+        `Halo Admin Reservasi *Tim Kopi (${branchObj?.nama})*! ☕✨\n` +
         `Saya ingin konfirmasi booking tempat dengan detail berikut:\n\n` +
         `🎟️ *Kode Booking:* ${bookingCode}\n` +
         `🏠 *Cabang:* ${branchObj?.nama}\n` +
@@ -354,480 +450,701 @@ export default function HomePage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#120b08] text-stone-100 pb-28">
-      {/* HEADER PELANGGAN (BERSIH TANPA TOMBOL ADMIN) */}
-      <header className="sticky top-0 z-30 bg-[#180f0b]/90 backdrop-blur-md border-b border-amber-800/30">
-        <div className="max-w-5xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-600 to-orange-800 flex items-center justify-center font-black text-lg text-amber-50 shadow-md">
-              TK
-            </div>
-            <div>
-              <h1 className="font-extrabold text-base sm:text-lg tracking-wide text-amber-50">
-                TIM KOPI <span className="text-amber-400">ROASTERY</span>
-              </h1>
-              <p className="text-[11px] text-stone-400">Kopi Enak Harga Merakyat • Indramayu</p>
-            </div>
-          </div>
-
-          <a
-            href={`https://wa.me/${DEFAULT_WA}`}
-            target="_blank"
-            rel="noreferrer"
-            className="bg-emerald-700/25 hover:bg-emerald-700/40 border border-emerald-500/40 text-emerald-300 text-xs font-semibold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5"
+    <div className="min-h-screen bg-[#F5F1EB] text-[#1E1611] selection:bg-[#C87A32] selection:text-white">
+      {/* HEADER EDITORIAL WARM CREAM */}
+      <header className="sticky top-0 z-30 bg-[#F5F1EB]/95 backdrop-blur-md border-b border-[#E3DBD0]">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={handleBackToBranchSelector}
+            className="flex items-center gap-3 text-left group"
           >
-            <span>💬</span> Hubungi Kami
-          </a>
+            <img
+              src={encodeURI(LOGO_URL)}
+              alt="Logo Tim Kopi"
+              onError={(e) => {
+                e.currentTarget.style.display = 'none';
+              }}
+              className="w-10 h-10 rounded-full object-cover border border-[#D4C8B8] bg-[#1E1611]"
+            />
+            <div>
+              <span style={serifStyle} className="font-bold text-xl tracking-tight text-[#1E1611] block leading-none">
+                Tim Kopi
+              </span>
+              <span className="text-[11px] text-[#7A6B5D] tracking-wide">
+                Kopi Enak, Harga Merakyat
+              </span>
+            </div>
+          </button>
+
+          <div className="flex items-center gap-2 sm:gap-3">
+            {activeBranchObj && !isQrTableMode && (
+              <button
+                type="button"
+                onClick={handleBackToBranchSelector}
+                className="text-xs font-semibold text-[#5C4D40] hover:text-[#1E1611] bg-[#EAE3D8] hover:bg-[#DFD6C7] px-3 py-2 rounded-full transition"
+              >
+                ← Ganti Cabang
+              </button>
+            )}
+            <a
+              href={`https://wa.me/${DEFAULT_WA}`}
+              target="_blank"
+              rel="noreferrer"
+              className="bg-[#25A25A] hover:bg-[#1E8A4B] text-white text-xs font-semibold px-4 py-2 rounded-full transition flex items-center gap-1.5 shadow-sm"
+            >
+              <span>💬</span> Hubungi Kami
+            </a>
+          </div>
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 pt-5">
-        {/* BANNER DETEKSI QR MEJA / PILIH CABANG */}
-        {isQrTableMode ? (
-          <div className="bg-gradient-to-r from-emerald-950/90 to-teal-950/90 border border-emerald-500/40 rounded-2xl p-4 mb-5 flex flex-wrap items-center justify-between gap-3 shadow-lg">
-            <div className="flex items-center gap-3">
-              <span className="text-2xl">📍</span>
-              <div>
-                <p className="text-[11px] uppercase tracking-wider font-bold text-emerald-300">QR Table Order Aktif</p>
-                <h2 className="text-base sm:text-lg font-extrabold text-white">
-                  {activeBranchObj?.nama} • <span className="text-amber-300">Meja {tableNumber}</span>
-                </h2>
-              </div>
-            </div>
-            <span className="bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs font-bold px-3 py-1 rounded-full">
-              Pesan Langsung dari Meja
-            </span>
-          </div>
-        ) : (
-          <div className="bg-gradient-to-br from-[#23150f] via-[#1c110c] to-[#2a1810] border border-amber-700/35 rounded-2xl p-5 sm:p-6 mb-5 shadow-xl">
-            <span className="inline-block bg-amber-500/15 border border-amber-400/30 text-amber-300 text-[11px] font-bold px-3 py-0.5 rounded-full mb-2">
-              ☕ 4 Cabang di Indramayu
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-amber-50 mb-1.5">
-              Ngopi santai, makan kenyang, reservasi tanpa antre.
-            </h2>
-            <p className="text-xs sm:text-sm text-stone-300 mb-4 max-w-2xl">
-              Pilih cabang tujuan untuk pesan Take-Away, scan QR di meja kafe untuk Dine-In, atau booking tempat acara &amp; bukber.
+      {/* ===================================================================== */}
+      {/* TAMPILAN 1: LANDING PILIH 4 CABANG (SAAT BELUM PILIH CABANG & NON-QR) */}
+      {/* ===================================================================== */}
+      {!activeBranchObj ? (
+        <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-20">
+          <div className="text-center max-w-2xl mx-auto mb-10">
+            <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#A86224] mb-2">
+              TIM KOPI ROASTERY • INDRAMAYU
             </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#120b08]/80 p-3.5 rounded-xl border border-amber-800/30">
-              <div>
-                <label className="block text-[11px] font-semibold text-stone-400 mb-1">Cabang Tujuan</label>
-                <select
-                  value={selectedBranchId}
-                  onChange={(e) => setSelectedBranchId(e.target.value)}
-                  className="w-full bg-[#1e130e] border border-amber-700/40 rounded-lg px-3 py-2 text-xs sm:text-sm text-white outline-none"
-                >
-                  {branches.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      Tim Kopi — {b.nama} ({b.jam_buka}–{b.jam_tutup})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-stone-400 mb-1">Tipe Pesanan</label>
-                <select
-                  value={orderType}
-                  onChange={(e) => setOrderType(e.target.value)}
-                  className="w-full bg-[#1e130e] border border-amber-700/40 rounded-lg px-3 py-2 text-xs sm:text-sm text-white outline-none"
-                >
-                  <option value="Take-Away">🛍️ Take-Away / Ambil di Kasir</option>
-                  <option value="Dine-In (QR Meja)">🍽️ Dine-In (Makan di Tempat)</option>
-                </select>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* NAVIGASI TAB UTAMA */}
-        <div className="grid grid-cols-3 gap-2 bg-[#1a100c] p-1.5 rounded-2xl border border-amber-800/30 mb-6">
-          <button
-            onClick={() => setActiveTab('menu')}
-            className={`py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${
-              activeTab === 'menu' ? 'bg-amber-600 text-white shadow' : 'text-stone-400 hover:text-stone-200'
-            }`}
-          >
-            🍽️ Katalog Menu
-          </button>
-          <button
-            onClick={() => setActiveTab('reservasi')}
-            className={`py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${
-              activeTab === 'reservasi' ? 'bg-amber-600 text-white shadow' : 'text-stone-400 hover:text-stone-200'
-            }`}
-          >
-            📅 Reservasi / Bukber
-          </button>
-          <button
-            onClick={() => setActiveTab('cabang')}
-            className={`py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${
-              activeTab === 'cabang' ? 'bg-amber-600 text-white shadow' : 'text-stone-400 hover:text-stone-200'
-            }`}
-          >
-            📍 4 Lokasi Cabang
-          </button>
-        </div>
-
-        {/* TAB 1: KATALOG MENU */}
-        {activeTab === 'menu' && (
-          <div>
-            <div className="flex flex-col sm:flex-row gap-3 justify-between mb-4">
-              <div className="flex gap-2 overflow-x-auto pb-1">
-                {categories.map((cat) => (
-                  <button
-                    key={cat}
-                    onClick={() => setSelectedCategory(cat)}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition ${
-                      selectedCategory === cat
-                        ? 'bg-amber-500 text-stone-950'
-                        : 'bg-[#1e130e] text-stone-300 border border-amber-800/30 hover:border-amber-600'
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                ))}
-              </div>
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="🔍 Cari kopi, katsu, dimsum..."
-                className="bg-[#1e130e] border border-amber-800/40 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-white outline-none focus:border-amber-500 sm:w-64"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              {filteredMenu.map((item) => {
-                const inCart = cart.find((c) => c.id === item.id);
-                return (
-                  <div
-                    key={item.id}
-                    className={`bg-[#1b110d] border rounded-2xl p-4 flex flex-col justify-between transition ${
-                      !item.tersedia
-                        ? 'border-stone-800 opacity-55'
-                        : 'border-amber-800/30 hover:border-amber-500/50'
-                    }`}
-                  >
-                    <div>
-                      <div className="flex justify-between items-start gap-2 mb-2">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded">
-                          {item.kategori}
-                        </span>
-                        {!item.tersedia ? (
-                          <span className="bg-red-600 text-white text-[10px] font-extrabold px-2 py-0.5 rounded">
-                            HABIS
-                          </span>
-                        ) : item.badge ? (
-                          <span className="bg-orange-600 text-white text-[10px] font-extrabold px-2 py-0.5 rounded">
-                            {item.badge}
-                          </span>
-                        ) : null}
-                      </div>
-
-                      <h3 className="font-extrabold text-base text-amber-50 mb-1">{item.nama}</h3>
-                      <p className="text-xs text-stone-400 leading-relaxed mb-3">{item.deskripsi}</p>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-2 border-t border-stone-800/80">
-                      <span className="font-extrabold text-base text-amber-400">
-                        Rp {Number(item.harga).toLocaleString('id-ID')}
-                      </span>
-
-                      {!item.tersedia ? (
-                        <span className="text-xs text-stone-500 font-semibold">Stok Kosong</span>
-                      ) : inCart ? (
-                        <div className="flex items-center gap-2 bg-[#120b08] border border-amber-600/50 rounded-xl px-2 py-1">
-                          <button
-                            onClick={() => updateQty(item.id, -1)}
-                            className="w-6 h-6 rounded-lg bg-stone-800 hover:bg-stone-700 font-bold text-sm"
-                          >
-                            -
-                          </button>
-                          <span className="text-xs font-extrabold px-1">{inCart.qty}</span>
-                          <button
-                            onClick={() => updateQty(item.id, 1)}
-                            className="w-6 h-6 rounded-lg bg-amber-600 hover:bg-amber-500 font-bold text-sm"
-                          >
-                            +
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          onClick={() => addToCart(item)}
-                          className="bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition"
-                        >
-                          + Tambah
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* TAB 2: RESERVASI TEMPAT & #BUKBER */}
-        {activeTab === 'reservasi' && (
-          <div className="bg-[#1b110d] border border-amber-800/35 rounded-2xl p-5 sm:p-7 max-w-2xl mx-auto">
-            <span className="text-xs font-bold uppercase tracking-wider text-amber-400">Booking Tempat & Acara</span>
-            <h2 className="text-2xl font-extrabold text-white mt-0.5 mb-1">Reservasi Meja / #Bukber</h2>
-            <p className="text-xs text-stone-400 mb-5">
-              Amankan meja untuk nongkrong rombongan, meeting santai, atau buka bersama di 4 cabang Tim Kopi.
+            <h1 style={serifStyle} className="text-3xl sm:text-5xl font-bold text-[#1E1611] leading-tight mb-3">
+              Pilih Cabang Tim Kopi
+            </h1>
+            <p className="text-sm sm:text-base text-[#6E5F51]">
+              Silakan pilih salah satu cabang tujuan Anda di bawah ini untuk melihat daftar menu, memesan Take-Away, atau melakukan reservasi meja.
             </p>
-
-            <form onSubmit={handleReservasiSubmit} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-stone-300 mb-1">Pilih Cabang *</label>
-                  <select
-                    value={rsvBranch}
-                    onChange={(e) => setRsvBranch(e.target.value)}
-                    className="w-full bg-[#120b08] border border-stone-700 rounded-xl p-2.5 text-sm text-white outline-none focus:border-amber-500"
-                  >
-                    {branches.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.nama} (Buka {b.jam_buka}–{b.jam_tutup})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-stone-300 mb-1">Pilihan Area</label>
-                  <select
-                    value={rsvArea}
-                    onChange={(e) => setRsvArea(e.target.value)}
-                    className="w-full bg-[#120b08] border border-stone-700 rounded-xl p-2.5 text-sm text-white outline-none focus:border-amber-500"
-                  >
-                    <option value="Indoor">Indoor (Non-Smoking)</option>
-                    <option value="Outdoor">Outdoor / Teras</option>
-                    <option value="Area Rombongan">Area Rombongan / Lesehan</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-stone-300 mb-1">Tanggal *</label>
-                  <input
-                    type="date"
-                    required
-                    value={rsvDate}
-                    onChange={(e) => setRsvDate(e.target.value)}
-                    className="w-full bg-[#120b08] border border-stone-700 rounded-xl p-2.5 text-xs sm:text-sm text-white outline-none focus:border-amber-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-stone-300 mb-1">Jam Datang *</label>
-                  <input
-                    type="time"
-                    required
-                    value={rsvTime}
-                    onChange={(e) => setRsvTime(e.target.value)}
-                    className="w-full bg-[#120b08] border border-stone-700 rounded-xl p-2.5 text-xs sm:text-sm text-white outline-none focus:border-amber-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-stone-300 mb-1">Jumlah Orang</label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="100"
-                    value={rsvPax}
-                    onChange={(e) => setRsvPax(e.target.value)}
-                    className="w-full bg-[#120b08] border border-stone-700 rounded-xl p-2.5 text-xs sm:text-sm text-white outline-none focus:border-amber-500"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-stone-300 mb-1">Nama Pemesan *</label>
-                  <input
-                    type="text"
-                    required
-                    value={rsvName}
-                    onChange={(e) => setRsvName(e.target.value)}
-                    placeholder="Contoh: Deni"
-                    className="w-full bg-[#120b08] border border-stone-700 rounded-xl p-2.5 text-sm text-white outline-none focus:border-amber-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-stone-300 mb-1">No. WhatsApp *</label>
-                  <input
-                    type="text"
-                    required
-                    value={rsvWa}
-                    onChange={(e) => setRsvWa(e.target.value)}
-                    placeholder="0812xxxxxxxx"
-                    className="w-full bg-[#120b08] border border-stone-700 rounded-xl p-2.5 text-sm text-white outline-none focus:border-amber-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-stone-300 mb-1">
-                  Pre-Order Menu <span className="text-stone-500">(opsional — disarankan untuk rombongan/bukber)</span>
-                </label>
-                <textarea
-                  rows="2"
-                  value={rsvPreorder}
-                  onChange={(e) => setRsvPreorder(e.target.value)}
-                  placeholder="Contoh: 4x Ayam Mercon, 4x Kopi Susu Tim Kopi, 2x Dimsum Kuah"
-                  className="w-full bg-[#120b08] border border-stone-700 rounded-xl p-2.5 text-sm text-white outline-none focus:border-amber-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-stone-300 mb-1">Catatan Tambahan</label>
-                <input
-                  type="text"
-                  value={rsvNote}
-                  onChange={(e) => setRsvNote(e.target.value)}
-                  placeholder="Contoh: Minta meja digabung / dekat colokan"
-                  className="w-full bg-[#120b08] border border-stone-700 rounded-xl p-2.5 text-sm text-white outline-none focus:border-amber-500"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={submittingRsv}
-                className="w-full bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-extrabold py-3 rounded-xl transition shadow-lg"
-              >
-                {submittingRsv ? 'Menyimpan Reservasi...' : '📅 Booking Sekarang & Konfirmasi WhatsApp'}
-              </button>
-            </form>
           </div>
-        )}
 
-        {/* TAB 3: DIREKTORI 4 CABANG */}
-        {activeTab === 'cabang' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {branches.map((b) => {
-              const openNow = checkBranchOpenNow(b);
+          {/* GRID 4 KARTU FOTO CABANG */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {branches.map((branch) => {
+              const openNow = checkBranchOpenNow(branch);
               return (
-                <div key={b.id} className="bg-[#1b110d] border border-amber-800/35 rounded-2xl p-5 flex flex-col justify-between">
-                  <div>
-                    <div className="flex justify-between items-center mb-2">
-                      <h3 className="text-lg font-extrabold text-amber-50">Tim Kopi — {b.nama}</h3>
+                <button
+                  key={branch.id}
+                  type="button"
+                  onClick={() => handleSelectBranchCard(branch.id)}
+                  className="group text-left bg-[#FAF7F2] border border-[#E2D9CC] hover:border-[#B86B28] rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col"
+                >
+                  <div className="relative aspect-square w-full bg-[#E8E0D4] overflow-hidden">
+                    <img
+                      src={encodeURI(branch.image || '/Tim Kopi Sukajati.jpeg')}
+                      alt={`Tim Kopi ${branch.nama}`}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                    <div className="absolute top-3 left-3">
                       <span
-                        className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-full ${
+                        className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full shadow-sm ${
                           openNow
-                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                            : 'bg-red-500/20 text-red-300 border border-red-500/40'
+                            ? 'bg-[#FAF7F2]/95 text-[#1F7A44]'
+                            : 'bg-[#FAF7F2]/95 text-[#B83232]'
                         }`}
                       >
-                        {openNow ? '🟢 BUKA' : '🔴 TUTUP'}
+                        {openNow ? '● Buka Sekarang' : '● Tutup'}
                       </span>
                     </div>
-                    <p className="text-xs text-stone-300 mb-1">🕒 Jam Operasional: <strong>{b.jam_buka} – {b.jam_tutup} WIB</strong></p>
-                    <p className="text-xs text-stone-400 mb-4">📍 {b.alamat}</p>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 pt-3 border-t border-stone-800">
-                    <a
-                      href={b.maps_url || `https://www.google.com/maps/search/Tim+Kopi+${encodeURIComponent(b.nama)}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="bg-stone-800 hover:bg-stone-700 text-center text-xs font-bold py-2.5 rounded-xl text-amber-200 transition"
-                    >
-                      🗺️ Google Maps
-                    </a>
-                    <button
-                      onClick={() => {
-                        setSelectedBranchId(b.id);
-                        setActiveTab('menu');
-                      }}
-                      className="bg-amber-600 hover:bg-amber-500 text-xs font-bold py-2.5 rounded-xl text-white transition"
-                    >
-                      ☕ Pesan di Sini
-                    </button>
+                  <div className="p-4 flex-1 flex flex-col justify-between">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-[#A86224] mb-1">
+                        {branch.tag || 'CABANG TIM KOPI'}
+                      </p>
+                      <h2
+                        style={serifStyle}
+                        className="text-xl font-bold text-[#1E1611] group-hover:text-[#A86224] transition-colors mb-1"
+                      >
+                        {branch.nama}
+                      </h2>
+                      <p className="text-xs text-[#6E5F51] leading-relaxed line-clamp-2 mb-3">
+                        {branch.deskripsi || branch.alamat}
+                      </p>
+                    </div>
+
+                    <div className="pt-3 border-t border-[#EAE2D6] flex items-center justify-between text-xs">
+                      <span className="text-[#7A6B5D] font-medium">
+                        🕒 {branch.jam_buka} – {branch.jam_tutup}
+                      </span>
+                      <span className="font-bold text-[#A86224] group-hover:translate-x-1 transition-transform">
+                        Pilih →
+                      </span>
+                    </div>
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
-        )}
-      </main>
 
-      {/* FLOATING CART BAR */}
-      <div className="fixed bottom-0 left-0 right-0 bg-[#180f0b]/95 backdrop-blur-md border-t border-amber-700/40 z-40">
-        <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
-          <div>
-            <p className="text-[11px] text-stone-400">
-              {activeBranchObj?.nama} {orderType.includes('Dine-In') && tableNumber ? `• Meja ${tableNumber}` : `• ${orderType}`}
-            </p>
-            {cart.length === 0 ? (
-              <p className="text-sm font-bold text-stone-300">Keranjang masih kosong</p>
-            ) : (
-              <p className="text-sm font-extrabold text-amber-400">
-                {totalItems} Item • Rp {totalPrice.toLocaleString('id-ID')}
-              </p>
-            )}
+          <div className="mt-14 pt-8 border-t border-[#E3DBD0] text-center text-xs text-[#7A6B5D]">
+            <p>Sudah berada di meja kafe? Scan kode QR yang tersedia di meja untuk pemesanan langsung tanpa pilih cabang.</p>
           </div>
-          <button
-            onClick={() => setIsCartOpen(true)}
-            className="bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-bold px-5 py-2.5 rounded-xl text-xs sm:text-sm flex items-center gap-2 shadow-lg"
-          >
-            <span>🛒 Checkout</span>
-            <span className="bg-black/30 px-2 py-0.5 rounded-full text-xs">{totalItems}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* MODAL CHECKOUT */}
-      {isCartOpen && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="bg-[#1b110d] border border-amber-700/40 rounded-2xl max-w-md w-full max-h-[92vh] overflow-y-auto p-5">
-            <div className="flex justify-between items-center border-b border-stone-800 pb-3 mb-4">
-              <div>
-                <h3 className="font-extrabold text-lg text-amber-50">Konfirmasi Pesanan</h3>
-                <p className="text-xs text-amber-400">Cabang {activeBranchObj?.nama}</p>
+        </main>
+      ) : (
+        /* ===================================================================== */
+        /* TAMPILAN 2: HALAMAN CABANG TERPILIH (MENU + STRUK + RESERVASI)        */
+        /* ===================================================================== */
+        <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 pb-28 lg:pb-16">
+          {/* BANNER IDENTITAS CABANG AKTIF */}
+          <div className="bg-[#FAF7F2] border border-[#E2D9CC] rounded-3xl overflow-hidden mb-6 shadow-sm">
+            <div className="grid grid-cols-1 md:grid-cols-12">
+              <div className="md:col-span-4 h-48 md:h-auto bg-[#E5DDD0] relative">
+                <img
+                  src={encodeURI(activeBranchObj.image || '/Tim Kopi Sukajati.jpeg')}
+                  alt={activeBranchObj.nama}
+                  className="w-full h-full object-cover"
+                />
+                {isQrTableMode && (
+                  <div className="absolute bottom-3 left-3 bg-[#1E1611]/90 text-[#FAF7F2] text-xs font-bold px-3.5 py-1.5 rounded-full">
+                    📍 QR Meja {tableNumber}
+                  </div>
+                )}
               </div>
-              <button onClick={() => setIsCartOpen(false)} className="text-stone-400 hover:text-white text-xl font-bold">✕</button>
+
+              <div className="md:col-span-8 p-5 sm:p-7 flex flex-col justify-between">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2 mb-2">
+                    <span className="text-[11px] font-bold uppercase tracking-widest text-[#A86224]">
+                      {activeBranchObj.tag || 'CABANG AKTIF'}
+                    </span>
+                    <span className="text-[#C9BEB0]">•</span>
+                    <span className="text-xs font-semibold text-[#1F7A44]">
+                      {checkBranchOpenNow(activeBranchObj)
+                        ? `Buka Hari Ini (${activeBranchObj.jam_buka} – ${activeBranchObj.jam_tutup} WIB)`
+                        : `Tutup (Buka ${activeBranchObj.jam_buka} – ${activeBranchObj.jam_tutup} WIB)`}
+                    </span>
+                  </div>
+
+                  <h1 style={serifStyle} className="text-2xl sm:text-4xl font-bold text-[#1E1611] mb-2">
+                    Tim Kopi {activeBranchObj.nama}
+                  </h1>
+                  <p className="text-xs sm:text-sm text-[#6E5F51] mb-4">
+                    📍 {activeBranchObj.alamat}
+                  </p>
+                </div>
+
+                {/* MODE PEMESANAN & LINK MAPS */}
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#EAE2D6]">
+                  {isQrTableMode ? (
+                    <div className="inline-flex items-center gap-2 bg-[#E9F5EE] border border-[#B8DEC7] text-[#1B6B3B] text-xs font-bold px-4 py-2 rounded-full">
+                      <span>🍽️ Dine-In Otomatis • Meja {tableNumber}</span>
+                    </div>
+                  ) : (
+                    <div className="inline-flex bg-[#EFE9DF] p-1 rounded-full border border-[#DFD6C7]">
+                      <button
+                        type="button"
+                        onClick={() => setOrderType('Take-Away')}
+                        className={`px-4 py-1.5 rounded-full text-xs font-bold transition ${
+                          orderType === 'Take-Away'
+                            ? 'bg-[#1E1611] text-[#FAF7F2] shadow-sm'
+                            : 'text-[#6E5F51] hover:text-[#1E1611]'
+                        }`}
+                      >
+                        🛍️ Take-Away
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setOrderType('Dine-In (QR Meja)')}
+                        className={`px-4 py-1.5 rounded-full text-xs font-bold transition ${
+                          orderType.includes('Dine-In')
+                            ? 'bg-[#1E1611] text-[#FAF7F2] shadow-sm'
+                            : 'text-[#6E5F51] hover:text-[#1E1611]'
+                        }`}
+                      >
+                        🍽️ Dine-In (Makan di Tempat)
+                      </button>
+                    </div>
+                  )}
+
+                  <a
+                    href={activeBranchObj.maps_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-xs font-semibold text-[#5C4D40] hover:text-[#A86224] underline"
+                  >
+                    🗺️ Buka Lokasi di Google Maps ↗
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* NAVIGASI UTAMA: MENU VS RESERVASI */}
+          <div className="flex gap-2 bg-[#EAE3D8] p-1.5 rounded-2xl border border-[#DFD6C7] max-w-md mb-6">
+            <button
+              type="button"
+              onClick={() => setActiveTab('menu')}
+              className={`flex-1 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${
+                activeTab === 'menu'
+                  ? 'bg-[#FAF7F2] text-[#1E1611] shadow-sm'
+                  : 'text-[#6E5F51] hover:text-[#1E1611]'
+              }`}
+            >
+              ☕ Daftar Menu &amp; Order
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('reservasi')}
+              className={`flex-1 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${
+                activeTab === 'reservasi'
+                  ? 'bg-[#FAF7F2] text-[#1E1611] shadow-sm'
+                  : 'text-[#6E5F51] hover:text-[#1E1611]'
+              }`}
+            >
+              📅 Reservasi / #Bukber
+            </button>
+          </div>
+
+          {/* TAB 1: MENU ALA BUKU MENU KAFE + STRUK PESANAN STICKY DI KANAN */}
+          {activeTab === 'menu' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              <div className="lg:col-span-8">
+                <div className="bg-[#EAE3D8]/80 border border-[#DFD6C7] rounded-2xl p-3 mb-5 space-y-3">
+                  <div className="flex gap-1.5 overflow-x-auto pb-1">
+                    {categories.map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setSelectedCategory(cat)}
+                        className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${
+                          selectedCategory === cat
+                            ? 'bg-[#FAF7F2] text-[#1E1611] shadow-sm'
+                            : 'text-[#6E5F51] hover:text-[#1E1611]'
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="🔍 Cari kopi, matcha, chicken katsu, dimsum..."
+                    className="w-full bg-[#FAF7F2] border border-[#DDD3C5] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[#1E1611] placeholder-[#9A8B7C] outline-none focus:border-[#A86224]"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {filteredMenu.map((item) => {
+                    const activeVar = getActiveVariant(item);
+                    const cartKey = activeVar ? `${item.id}__${activeVar}` : item.id;
+                    const inCart = cart.find((c) => c.cartKey === cartKey);
+
+                    return (
+                      <div
+                        key={item.id}
+                        className={`bg-[#FAF7F2] border rounded-2xl p-4 flex flex-col justify-between transition ${
+                          !item.tersedia
+                            ? 'border-[#E5DDD0] opacity-55'
+                            : 'border-[#E2D9CC] hover:border-[#B86B28] shadow-xs'
+                        }`}
+                      >
+                        <div>
+                          <div className="flex justify-between items-start gap-2 mb-1.5">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-[#8C7A6B]">
+                              {item.kategori}
+                            </span>
+                            {!item.tersedia ? (
+                              <span className="bg-[#FBEAEA] text-[#B83232] text-[10px] font-bold px-2 py-0.5 rounded-full">
+                                Habis
+                              </span>
+                            ) : item.badge ? (
+                              <span className="bg-[#EFE5D8] text-[#9A561A] text-[10px] font-bold px-2.5 py-0.5 rounded-full">
+                                {item.badge}
+                              </span>
+                            ) : null}
+                          </div>
+
+                          <h3 style={serifStyle} className="font-bold text-lg text-[#1E1611] mb-1">
+                            {item.nama}
+                          </h3>
+                          <p className="text-xs text-[#6E5F51] leading-relaxed mb-3">
+                            {item.deskripsi}
+                          </p>
+
+                          {item.variants && item.variants.length > 0 && (
+                            <div className="flex items-center gap-1.5 mb-3">
+                              {item.variants.map((v) => (
+                                <button
+                                  key={v}
+                                  type="button"
+                                  onClick={() => setSelectedVariants((prev) => ({ ...prev, [item.id]: v }))}
+                                  className={`text-[10px] font-bold px-2.5 py-1 rounded-full border transition ${
+                                    activeVar === v
+                                      ? 'bg-[#1E1611] text-[#FAF7F2] border-[#1E1611]'
+                                      : 'bg-[#F0EAE0] text-[#6E5F51] border-[#DDD3C5] hover:border-[#A86224]'
+                                  }`}
+                                >
+                                  {v}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex items-center justify-between pt-3 border-t border-[#EDE6DC]">
+                          <span className="font-extrabold text-sm sm:text-base text-[#1E1611]">
+                            Rp {Number(item.harga).toLocaleString('id-ID')}
+                          </span>
+
+                          {!item.tersedia ? (
+                            <span className="text-xs text-[#9A8B7C] font-semibold">Stok Kosong</span>
+                          ) : inCart ? (
+                            <div className="flex items-center gap-2 bg-[#EFE8DD] border border-[#D4C7B4] rounded-full px-2 py-1">
+                              <button
+                                type="button"
+                                onClick={() => updateQty(cartKey, -1)}
+                                className="w-6 h-6 rounded-full bg-[#FAF7F2] hover:bg-white text-[#1E1611] font-bold text-xs shadow-xs"
+                              >
+                                -
+                              </button>
+                              <span className="text-xs font-extrabold px-1.5 text-[#1E1611]">{inCart.qty}</span>
+                              <button
+                                type="button"
+                                onClick={() => updateQty(cartKey, 1)}
+                                className="w-6 h-6 rounded-full bg-[#1E1611] text-[#FAF7F2] font-bold text-xs"
+                              >
+                                +
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => addToCart(item)}
+                              className="bg-[#1E1611] hover:bg-[#A86224] text-[#FAF7F2] text-xs font-bold px-4 py-2 rounded-full transition"
+                            >
+                              + Tambah
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* PANEL STRUK PESANAN STICKY DESKTOP */}
+              <aside className="hidden lg:block lg:col-span-4 sticky top-24">
+                <div className="bg-[#FAF7F2] border border-[#DFD6C7] rounded-3xl p-5 shadow-sm">
+                  <div className="border-b border-dashed border-[#D6CBB9] pb-3.5 mb-4">
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-[#A86224]">
+                      STRUK PESANAN
+                    </p>
+                    <h3 style={serifStyle} className="text-xl font-bold text-[#1E1611]">
+                      Tim Kopi {activeBranchObj.nama}
+                    </h3>
+                    <p className="text-xs text-[#7A6B5D] mt-0.5">
+                      {orderType} {orderType.includes('Dine-In') && tableNumber ? `• Meja ${tableNumber}` : ''}
+                    </p>
+                  </div>
+
+                  {cart.length === 0 ? (
+                    <div className="py-10 text-center">
+                      <p className="text-3xl mb-2">☕</p>
+                      <p className="text-xs font-semibold text-[#6E5F51]">Belum ada menu dipilih</p>
+                      <p className="text-[11px] text-[#9A8B7C] mt-1">
+                        Klik tombol "+ Tambah" pada menu di samping untuk mulai memesan.
+                      </p>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1 mb-4">
+                        {cart.map((item) => (
+                          <div
+                            key={item.cartKey}
+                            className="bg-[#F3EDE3] rounded-xl p-2.5 flex justify-between items-center gap-2"
+                          >
+                            <div className="min-w-0">
+                              <p className="font-bold text-xs text-[#1E1611] truncate">{item.nama}</p>
+                              <p className="text-[11px] text-[#7A6B5D]">
+                                Rp {(item.harga * item.qty).toLocaleString('id-ID')}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => updateQty(item.cartKey, -1)}
+                                className="w-6 h-6 rounded-full bg-[#FAF7F2] text-xs font-bold"
+                              >
+                                -
+                              </button>
+                              <span className="text-xs font-bold w-4 text-center">{item.qty}</span>
+                              <button
+                                type="button"
+                                onClick={() => updateQty(item.cartKey, 1)}
+                                className="w-6 h-6 rounded-full bg-[#1E1611] text-white text-xs font-bold"
+                              >
+                                +
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="border-t border-dashed border-[#D6CBB9] pt-3 mb-4 flex justify-between items-center">
+                        <span className="text-xs font-bold text-[#6E5F51]">Total ({totalItems} item)</span>
+                        <span className="text-lg font-extrabold text-[#1E1611]">
+                          Rp {totalPrice.toLocaleString('id-ID')}
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setIsCartOpen(true)}
+                        className="w-full bg-[#1E1611] hover:bg-[#A86224] text-[#FAF7F2] font-bold py-3 rounded-full text-xs transition shadow-sm"
+                      >
+                        Lanjut Isi Data &amp; Checkout →
+                      </button>
+                    </>
+                  )}
+                </div>
+              </aside>
+            </div>
+          )}
+
+          {/* TAB 2: RESERVASI TEMPAT & #BUKBER */}
+          {activeTab === 'reservasi' && (
+            <div className="bg-[#FAF7F2] border border-[#E2D9CC] rounded-3xl p-6 sm:p-8 max-w-2xl mx-auto shadow-sm">
+              <span className="text-xs font-bold uppercase tracking-widest text-[#A86224]">
+                BOOKING TEMPAT &amp; ACARA
+              </span>
+              <h2 style={serifStyle} className="text-2xl sm:text-3xl font-bold text-[#1E1611] mt-1 mb-1.5">
+                Reservasi di Tim Kopi {activeBranchObj.nama}
+              </h2>
+              <p className="text-xs text-[#6E5F51] mb-6">
+                Amankan meja untuk nongkrong rombongan, meeting santai, atau buka bersama tanpa khawatir kehabisan tempat.
+              </p>
+
+              <form onSubmit={handleReservasiSubmit} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-[#4A3D32] mb-1">Cabang Tujuan</label>
+                    <input
+                      type="text"
+                      readOnly
+                      value={`Tim Kopi — ${activeBranchObj.nama}`}
+                      className="w-full bg-[#EFE9DF] border border-[#DDD3C5] rounded-xl p-2.5 text-sm font-semibold text-[#1E1611]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[#4A3D32] mb-1">Pilihan Area</label>
+                    <select
+                      value={rsvArea}
+                      onChange={(e) => setRsvArea(e.target.value)}
+                      className="w-full bg-[#F5F1EB] border border-[#DDD3C5] rounded-xl p-2.5 text-sm text-[#1E1611] outline-none focus:border-[#A86224]"
+                    >
+                      <option value="Indoor">Indoor (Non-Smoking)</option>
+                      <option value="Outdoor">Outdoor / Teras</option>
+                      <option value="Area Rombongan">Area Rombongan / Lesehan</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-[#4A3D32] mb-1">Tanggal *</label>
+                    <input
+                      type="date"
+                      required
+                      value={rsvDate}
+                      onChange={(e) => setRsvDate(e.target.value)}
+                      className="w-full bg-[#F5F1EB] border border-[#DDD3C5] rounded-xl p-2.5 text-xs sm:text-sm text-[#1E1611] outline-none focus:border-[#A86224]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[#4A3D32] mb-1">Jam Datang *</label>
+                    <input
+                      type="time"
+                      required
+                      value={rsvTime}
+                      onChange={(e) => setRsvTime(e.target.value)}
+                      className="w-full bg-[#F5F1EB] border border-[#DDD3C5] rounded-xl p-2.5 text-xs sm:text-sm text-[#1E1611] outline-none focus:border-[#A86224]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[#4A3D32] mb-1">Jumlah Orang</label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="100"
+                      value={rsvPax}
+                      onChange={(e) => setRsvPax(e.target.value)}
+                      className="w-full bg-[#F5F1EB] border border-[#DDD3C5] rounded-xl p-2.5 text-xs sm:text-sm text-[#1E1611] outline-none focus:border-[#A86224]"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-[#4A3D32] mb-1">Nama Pemesan *</label>
+                    <input
+                      type="text"
+                      required
+                      value={rsvName}
+                      onChange={(e) => setRsvName(e.target.value)}
+                      placeholder="Nama lengkap kamu"
+                      className="w-full bg-[#F5F1EB] border border-[#DDD3C5] rounded-xl p-2.5 text-sm text-[#1E1611] outline-none focus:border-[#A86224]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[#4A3D32] mb-1">No. WhatsApp *</label>
+                    <input
+                      type="text"
+                      required
+                      value={rsvWa}
+                      onChange={(e) => setRsvWa(e.target.value)}
+                      placeholder="0812xxxxxxxx"
+                      className="w-full bg-[#F5F1EB] border border-[#DDD3C5] rounded-xl p-2.5 text-sm text-[#1E1611] outline-none focus:border-[#A86224]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#4A3D32] mb-1">
+                    Pre-Order Menu <span className="text-[#8C7A6B] font-normal">(opsional — disarankan untuk rombongan)</span>
+                  </label>
+                  <textarea
+                    rows="2"
+                    value={rsvPreorder}
+                    onChange={(e) => setRsvPreorder(e.target.value)}
+                    placeholder="Contoh: 4x Ayam Mercon, 4x Tim Kopi Susu, 2x Dimsum Kuah"
+                    className="w-full bg-[#F5F1EB] border border-[#DDD3C5] rounded-xl p-2.5 text-sm text-[#1E1611] outline-none focus:border-[#A86224]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#4A3D32] mb-1">Catatan Tambahan</label>
+                  <input
+                    type="text"
+                    value={rsvNote}
+                    onChange={(e) => setRsvNote(e.target.value)}
+                    placeholder="Contoh: Minta meja digabung / dekat colokan"
+                    className="w-full bg-[#F5F1EB] border border-[#DDD3C5] rounded-xl p-2.5 text-sm text-[#1E1611] outline-none focus:border-[#A86224]"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={submittingRsv}
+                  className="w-full bg-[#1E1611] hover:bg-[#A86224] text-[#FAF7F2] font-bold py-3.5 rounded-full text-sm transition shadow-md"
+                >
+                  {submittingRsv ? 'Menyimpan Reservasi...' : '📅 Booking Sekarang & Konfirmasi WhatsApp'}
+                </button>
+              </form>
+            </div>
+          )}
+        </main>
+      )}
+
+      {/* FLOATING CART BAR KHUSUS LAYAR HP/TABLET */}
+      {activeBranchObj && (
+        <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-[#FAF7F2]/95 backdrop-blur-md border-t border-[#DFD6C7] shadow-lg z-40">
+          <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div>
+              <p className="text-[11px] text-[#7A6B5D]">
+                {activeBranchObj.nama} {orderType.includes('Dine-In') && tableNumber ? `• Meja ${tableNumber}` : `• ${orderType}`}
+              </p>
+              {cart.length === 0 ? (
+                <p className="text-sm font-bold text-[#4A3D32]">Keranjang masih kosong</p>
+              ) : (
+                <p className="text-sm font-extrabold text-[#1E1611]">
+                  {totalItems} Item • Rp {totalPrice.toLocaleString('id-ID')}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsCartOpen(true)}
+              className="bg-[#1E1611] hover:bg-[#A86224] text-[#FAF7F2] font-bold px-5 py-2.5 rounded-full text-xs flex items-center gap-2 shadow-sm"
+            >
+              <span>🧾 Lihat Struk</span>
+              <span className="bg-[#A86224] text-white px-2 py-0.5 rounded-full text-[11px]">{totalItems}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL CHECKOUT STRUK */}
+      {isCartOpen && activeBranchObj && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+          <div className="bg-[#FAF7F2] border border-[#DFD6C7] rounded-3xl max-w-md w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl">
+            <div className="flex justify-between items-center border-b border-dashed border-[#D6CBB9] pb-3.5 mb-4">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-[#A86224]">KONFIRMASI PESANAN</p>
+                <h3 style={serifStyle} className="font-bold text-xl text-[#1E1611]">
+                  Tim Kopi {activeBranchObj.nama}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsCartOpen(false)}
+                className="w-8 h-8 rounded-full bg-[#EFE9DF] text-[#1E1611] font-bold"
+              >
+                ✕
+              </button>
             </div>
 
             {cart.length === 0 ? (
-              <p className="text-center text-stone-400 py-8 text-sm">Belum ada menu yang dipilih.</p>
+              <p className="text-center text-[#7A6B5D] py-8 text-sm">Belum ada menu yang dipilih.</p>
             ) : (
               <>
                 <div className="space-y-2 mb-4">
                   {cart.map((item) => (
-                    <div key={item.id} className="bg-[#120b08] border border-stone-800 rounded-xl p-3 flex justify-between items-center">
+                    <div
+                      key={item.cartKey}
+                      className="bg-[#F3EDE3] rounded-xl p-3 flex justify-between items-center"
+                    >
                       <div>
-                        <p className="font-bold text-sm text-amber-100">{item.nama}</p>
-                        <p className="text-xs text-stone-400">Rp {(item.harga * item.qty).toLocaleString('id-ID')}</p>
+                        <p className="font-bold text-sm text-[#1E1611]">{item.nama}</p>
+                        <p className="text-xs text-[#6E5F51]">
+                          Rp {(item.harga * item.qty).toLocaleString('id-ID')}
+                        </p>
                       </div>
                       <div className="flex items-center gap-2">
-                        <button onClick={() => updateQty(item.id, -1)} className="w-6 h-6 bg-stone-800 rounded font-bold text-xs">-</button>
+                        <button
+                          type="button"
+                          onClick={() => updateQty(item.cartKey, -1)}
+                          className="w-6 h-6 bg-[#FAF7F2] rounded-full font-bold text-xs"
+                        >
+                          -
+                        </button>
                         <span className="text-xs font-bold">{item.qty}</span>
-                        <button onClick={() => updateQty(item.id, 1)} className="w-6 h-6 bg-amber-600 rounded font-bold text-xs">+</button>
+                        <button
+                          type="button"
+                          onClick={() => updateQty(item.cartKey, 1)}
+                          className="w-6 h-6 bg-[#1E1611] text-white rounded-full font-bold text-xs"
+                        >
+                          +
+                        </button>
                       </div>
                     </div>
                   ))}
                 </div>
 
-                <div className="flex justify-between items-center py-3 border-y border-stone-800 mb-4">
-                  <span className="text-sm font-bold text-stone-300">Total Pembayaran</span>
-                  <span className="text-xl font-extrabold text-amber-400">Rp {totalPrice.toLocaleString('id-ID')}</span>
+                <div className="flex justify-between items-center py-3 border-y border-dashed border-[#D6CBB9] mb-4">
+                  <span className="text-sm font-bold text-[#5C4D40]">Total Pembayaran</span>
+                  <span className="text-xl font-extrabold text-[#1E1611]">
+                    Rp {totalPrice.toLocaleString('id-ID')}
+                  </span>
                 </div>
 
                 <form onSubmit={handleOrderSubmit} className="space-y-3">
                   <div>
-                    <label className="block text-xs font-semibold text-stone-300 mb-1">Nama Pemesan *</label>
+                    <label className="block text-xs font-bold text-[#4A3D32] mb-1">Nama Pemesan *</label>
                     <input
                       type="text"
                       required
                       value={customerName}
                       onChange={(e) => setCustomerName(e.target.value)}
                       placeholder="Nama kamu"
-                      className="w-full bg-[#120b08] border border-stone-700 rounded-xl p-2.5 text-sm text-white outline-none"
+                      className="w-full bg-[#F5F1EB] border border-[#DDD3C5] rounded-xl p-2.5 text-sm text-[#1E1611] outline-none"
                     />
                   </div>
 
                   {orderType.includes('Dine-In') && (
                     <div>
-                      <label className="block text-xs font-semibold text-stone-300 mb-1">Nomor Meja *</label>
+                      <label className="block text-xs font-bold text-[#4A3D32] mb-1">Nomor Meja *</label>
                       <input
                         type="text"
                         required
@@ -835,45 +1152,49 @@ export default function HomePage() {
                         value={tableNumber}
                         onChange={(e) => setTableNumber(e.target.value)}
                         placeholder="Contoh: 04"
-                        className={`w-full bg-[#120b08] border border-stone-700 rounded-xl p-2.5 text-sm text-white outline-none ${
-                          isQrTableMode ? 'opacity-75 cursor-not-allowed border-emerald-600/50' : ''
+                        className={`w-full bg-[#F5F1EB] border border-[#DDD3C5] rounded-xl p-2.5 text-sm text-[#1E1611] outline-none ${
+                          isQrTableMode ? 'opacity-75 cursor-not-allowed bg-[#E9F5EE]' : ''
                         }`}
                       />
                     </div>
                   )}
 
                   <div>
-                    <label className="block text-xs font-semibold text-stone-300 mb-1">No. WhatsApp <span className="text-stone-500">(opsional)</span></label>
+                    <label className="block text-xs font-bold text-[#4A3D32] mb-1">
+                      No. WhatsApp <span className="text-[#8C7A6B] font-normal">(opsional)</span>
+                    </label>
                     <input
                       type="text"
                       value={customerWa}
                       onChange={(e) => setCustomerWa(e.target.value)}
                       placeholder="0812xxxxxxxx"
-                      className="w-full bg-[#120b08] border border-stone-700 rounded-xl p-2.5 text-sm text-white outline-none"
+                      className="w-full bg-[#F5F1EB] border border-[#DDD3C5] rounded-xl p-2.5 text-sm text-[#1E1611] outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-stone-300 mb-1">Catatan Pesanan <span className="text-stone-500">(less sugar, pedas, dll)</span></label>
+                    <label className="block text-xs font-bold text-[#4A3D32] mb-1">
+                      Catatan Pesanan <span className="text-[#8C7A6B] font-normal">(less sugar, pedas, dll)</span>
+                    </label>
                     <input
                       type="text"
                       value={orderNote}
                       onChange={(e) => setOrderNote(e.target.value)}
                       placeholder="Contoh: Kopi less sugar, katsu pedas sedang"
-                      className="w-full bg-[#120b08] border border-stone-700 rounded-xl p-2.5 text-sm text-white outline-none"
+                      className="w-full bg-[#F5F1EB] border border-[#DDD3C5] rounded-xl p-2.5 text-sm text-[#1E1611] outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-stone-300 mb-1">Metode Pembayaran</label>
+                    <label className="block text-xs font-bold text-[#4A3D32] mb-1">Metode Pembayaran</label>
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
                         onClick={() => setPaymentMethod('Bayar di Kasir')}
                         className={`py-2 px-3 rounded-xl text-xs font-bold border transition ${
                           paymentMethod === 'Bayar di Kasir'
-                            ? 'bg-amber-600/20 border-amber-500 text-amber-300'
-                            : 'bg-[#120b08] border-stone-700 text-stone-400'
+                            ? 'bg-[#1E1611] border-[#1E1611] text-[#FAF7F2]'
+                            : 'bg-[#F5F1EB] border-[#DDD3C5] text-[#6E5F51]'
                         }`}
                       >
                         💵 Bayar di Kasir
@@ -883,8 +1204,8 @@ export default function HomePage() {
                         onClick={() => setPaymentMethod('QRIS Website')}
                         className={`py-2 px-3 rounded-xl text-xs font-bold border transition ${
                           paymentMethod === 'QRIS Website'
-                            ? 'bg-amber-600/20 border-amber-500 text-amber-300'
-                            : 'bg-[#120b08] border-stone-700 text-stone-400'
+                            ? 'bg-[#1E1611] border-[#1E1611] text-[#FAF7F2]'
+                            : 'bg-[#F5F1EB] border-[#DDD3C5] text-[#6E5F51]'
                         }`}
                       >
                         📱 QRIS Website
@@ -893,16 +1214,18 @@ export default function HomePage() {
                   </div>
 
                   {paymentMethod === 'QRIS Website' && (
-                    <div className="bg-[#120b08] border border-amber-700/40 rounded-xl p-3 text-center">
-                      <p className="text-xs font-bold text-amber-300 mb-2">Scan QRIS Tim Kopi ({activeBranchObj?.nama})</p>
+                    <div className="bg-[#F3EDE3] border border-[#DDD3C5] rounded-xl p-3 text-center">
+                      <p className="text-xs font-bold text-[#1E1611] mb-2">
+                        Scan QRIS Tim Kopi ({activeBranchObj.nama})
+                      </p>
                       <img
                         src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(
-                          `QRIS-DEMO-TIMKOPI-${activeBranchObj?.id}-RP${totalPrice}`
+                          `QRIS-TIMKOPI-${activeBranchObj.id}-RP${totalPrice}`
                         )}`}
-                        alt="Demo QRIS Tim Kopi"
-                        className="w-40 h-40 mx-auto bg-white p-2 rounded-lg mb-2"
+                        alt="QRIS Tim Kopi"
+                        className="w-36 h-36 mx-auto bg-white p-2 rounded-lg mb-2"
                       />
-                      <label className="block border border-dashed border-amber-500/50 rounded-lg p-2.5 text-xs text-stone-300 cursor-pointer">
+                      <label className="block border border-dashed border-[#A86224] rounded-lg p-2.5 text-xs text-[#4A3D32] cursor-pointer">
                         {paymentProof ? `✅ ${paymentProof.name}` : '☁️ Upload Bukti Transfer QRIS *'}
                         <input
                           type="file"
@@ -918,7 +1241,7 @@ export default function HomePage() {
                   <button
                     type="submit"
                     disabled={submittingOrder}
-                    className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold py-3 rounded-xl text-sm transition"
+                    className="w-full bg-[#25A25A] hover:bg-[#1E8A4B] text-white font-bold py-3 rounded-full text-sm transition shadow-sm"
                   >
                     {submittingOrder ? 'Mengirim Pesanan...' : '✓ Kirim Pesanan Sekarang'}
                   </button>
@@ -931,30 +1254,33 @@ export default function HomePage() {
 
       {/* MODAL SUKSES ORDER */}
       {orderSuccess && (
-        <div className="fixed inset-0 bg-black/85 flex items-center justify-center p-4 z-50">
-          <div className="bg-[#1b110d] border border-emerald-500/40 rounded-2xl max-w-md w-full p-6 text-center">
+        <div className="fixed inset-0 bg-black/65 flex items-center justify-center p-4 z-50">
+          <div className="bg-[#FAF7F2] border border-[#DFD6C7] rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
             <div className="text-4xl mb-2">✅</div>
-            <h3 className="text-xl font-extrabold text-white mb-1">Pesanan Diterima!</h3>
-            <p className="text-xs text-stone-300 mb-4">
-              Kode Order: <span className="text-amber-400 font-extrabold">{orderSuccess.orderId}</span>
+            <h3 style={serifStyle} className="text-2xl font-bold text-[#1E1611] mb-1">
+              Pesanan Diterima!
+            </h3>
+            <p className="text-xs text-[#6E5F51] mb-4">
+              Kode Order: <span className="text-[#A86224] font-extrabold">{orderSuccess.orderId}</span>
             </p>
-            <div className="bg-[#120b08] rounded-xl p-3.5 text-xs text-left space-y-1.5 mb-5 border border-stone-800">
-              <p><span className="text-stone-400">Cabang:</span> <strong>{orderSuccess.branchName}</strong></p>
-              <p><span className="text-stone-400">Tipe:</span> <strong>{orderSuccess.orderType} {orderSuccess.tableNumber ? `(Meja ${orderSuccess.tableNumber})` : ''}</strong></p>
-              <p><span className="text-stone-400">Pembayaran:</span> <strong>{orderSuccess.paymentMethod}</strong></p>
-              <p><span className="text-stone-400">Total:</span> <strong className="text-amber-400">Rp {orderSuccess.totalPrice.toLocaleString('id-ID')}</strong></p>
+            <div className="bg-[#F3EDE3] rounded-2xl p-4 text-xs text-left space-y-1.5 mb-5 border border-[#E2D9CC]">
+              <p><span className="text-[#7A6B5D]">Cabang:</span> <strong>{orderSuccess.branchName}</strong></p>
+              <p><span className="text-[#7A6B5D]">Tipe:</span> <strong>{orderSuccess.orderType} {orderSuccess.tableNumber ? `(Meja ${orderSuccess.tableNumber})` : ''}</strong></p>
+              <p><span className="text-[#7A6B5D]">Pembayaran:</span> <strong>{orderSuccess.paymentMethod}</strong></p>
+              <p><span className="text-[#7A6B5D]">Total:</span> <strong className="text-[#1E1611]">Rp {orderSuccess.totalPrice.toLocaleString('id-ID')}</strong></p>
             </div>
             <a
               href={orderSuccess.waUrl}
               target="_blank"
               rel="noreferrer"
-              className="block w-full bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold py-3 rounded-xl text-sm mb-2"
+              className="block w-full bg-[#25A25A] hover:bg-[#1E8A4B] text-white font-bold py-3 rounded-full text-sm mb-2"
             >
               💬 Konfirmasi ke WhatsApp Kasir
             </a>
             <button
+              type="button"
               onClick={() => setOrderSuccess(null)}
-              className="w-full bg-stone-800 hover:bg-stone-700 text-stone-300 font-bold py-2.5 rounded-xl text-xs"
+              className="w-full bg-[#EFE9DF] hover:bg-[#E2D9CC] text-[#4A3D32] font-bold py-2.5 rounded-full text-xs"
             >
               Tutup
             </button>
@@ -964,27 +1290,30 @@ export default function HomePage() {
 
       {/* MODAL SUKSES RESERVASI */}
       {rsvSuccess && (
-        <div className="fixed inset-0 bg-black/85 flex items-center justify-center p-4 z-50">
-          <div className="bg-[#1b110d] border border-amber-500/40 rounded-2xl max-w-md w-full p-6 text-center">
+        <div className="fixed inset-0 bg-black/65 flex items-center justify-center p-4 z-50">
+          <div className="bg-[#FAF7F2] border border-[#DFD6C7] rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
             <div className="text-4xl mb-2">🎉</div>
-            <h3 className="text-xl font-extrabold text-white mb-1">Reservasi Tercatat!</h3>
-            <p className="text-xs text-stone-300 mb-4">
-              Kode Booking: <span className="text-amber-400 font-extrabold">{rsvSuccess.bookingCode}</span>
+            <h3 style={serifStyle} className="text-2xl font-bold text-[#1E1611] mb-1">
+              Reservasi Tercatat!
+            </h3>
+            <p className="text-xs text-[#6E5F51] mb-4">
+              Kode Booking: <span className="text-[#A86224] font-extrabold">{rsvSuccess.bookingCode}</span>
             </p>
-            <p className="text-xs text-stone-300 mb-5 leading-relaxed">
+            <p className="text-xs text-[#5C4D40] mb-5 leading-relaxed">
               Booking untuk <strong>{rsvSuccess.pax} orang</strong> di <strong>Tim Kopi {rsvSuccess.branchName}</strong> pada <strong>{rsvSuccess.date} ({rsvSuccess.time} WIB)</strong> sudah masuk sistem. Klik tombol di bawah untuk konfirmasi langsung ke WhatsApp Admin:
             </p>
             <a
               href={rsvSuccess.waUrl}
               target="_blank"
               rel="noreferrer"
-              className="block w-full bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold py-3 rounded-xl text-sm mb-2"
+              className="block w-full bg-[#25A25A] hover:bg-[#1E8A4B] text-white font-bold py-3 rounded-full text-sm mb-2"
             >
               💬 Lanjut ke WhatsApp Reservasi
             </a>
             <button
+              type="button"
               onClick={() => setRsvSuccess(null)}
-              className="w-full bg-stone-800 hover:bg-stone-700 text-stone-300 font-bold py-2.5 rounded-xl text-xs"
+              className="w-full bg-[#EFE9DF] hover:bg-[#E2D9CC] text-[#4A3D32] font-bold py-2.5 rounded-full text-xs"
             >
               Selesai
             </button>

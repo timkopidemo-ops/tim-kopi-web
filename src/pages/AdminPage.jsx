@@ -165,7 +165,15 @@ export default function AdminPage() {
       ]);
 
       if (initRes.status === 'fulfilled' && Array.isArray(initRes.value?.menu)) {
-        setMenuList(initRes.value.menu);
+        setMenuList(
+          initRes.value.menu.map((m) => ({
+            ...m,
+            tersedia:
+              m.tersedia !== false &&
+              String(m.tersedia).toUpperCase() !== 'FALSE' &&
+              String(m.tersedia).toUpperCase() !== 'HABIS',
+          }))
+        );
       }
 
       let latestOrders = [];
@@ -246,18 +254,30 @@ export default function AdminPage() {
     } catch (e) {}
   };
 
+  // Sinkron dengan Code.gs: action "toggleMenuStock" & payload "menu_id"
   const handleToggleMenuStock = async (menuId, currentStatus) => {
     const nextStatus = !currentStatus;
     setMenuList((prev) =>
       prev.map((m) => (m.id === menuId ? { ...m, tersedia: nextStatus } : m))
     );
     try {
-      await timKopiApi.postAction({
-        action: 'updateMenuStock',
-        id: menuId,
+      const res = await timKopiApi.postAction({
+        action: 'toggleMenuStock',
+        menu_id: menuId,
         tersedia: nextStatus,
       });
-    } catch (e) {}
+      if (res?.error) {
+        alert('Gagal menyimpan stok ke Google Sheets: ' + res.error);
+        setMenuList((prev) =>
+          prev.map((m) => (m.id === menuId ? { ...m, tersedia: currentStatus } : m))
+        );
+      }
+    } catch (e) {
+      alert('Terjadi kendala saat memperbarui stok menu.');
+      setMenuList((prev) =>
+        prev.map((m) => (m.id === menuId ? { ...m, tersedia: currentStatus } : m))
+      );
+    }
   };
 
   const handleDownloadStickerPng = async (mejaNo, branchLabel, qrImgUrl) => {
@@ -326,9 +346,6 @@ export default function AdminPage() {
     }
   };
 
-  // =========================================================================
-  // LAYAR LOGIN MULTI-PIN (KASIR PER CABANG & OWNER)
-  // =========================================================================
   if (!authSession) {
     return (
       <div className="min-h-screen bg-[#F5F1EB] text-[#1E1611] flex items-center justify-center p-4">
@@ -407,7 +424,6 @@ export default function AdminPage() {
       : String(o.cabang || '').toLowerCase().includes(activeBranchScope.toLowerCase())
   );
 
-  // Filter status di dalam kotak Pesanan Masuk
   const displayedOrders = branchScopedOrders.filter((o) => {
     const st = String(o.status || 'Menunggu').toLowerCase();
     if (orderStatusFilter === 'Aktif') return st !== 'selesai';
@@ -435,9 +451,7 @@ export default function AdminPage() {
     0
   );
 
-  const unavailableCount = menuList.filter(
-    (m) => m.tersedia === false || String(m.tersedia).toUpperCase() === 'FALSE'
-  ).length;
+  const unavailableCount = menuList.filter((m) => !m.tersedia).length;
 
   const baseOrigin = window.location.origin;
   const generatedTables = [];
@@ -451,7 +465,6 @@ export default function AdminPage() {
 
   return (
     <div className="min-h-screen bg-[#F5F1EB] text-[#1E1611] pb-16 print:bg-white print:pb-0">
-      {/* STYLE CETAK DINAMIS: MEMISAHKAN CETAK STRUK THERMAL (58MM) VS CETAK STIKER QR (A4) */}
       <style>{`
         @media print {
           body * { visibility: hidden; }
@@ -484,7 +497,6 @@ export default function AdminPage() {
         }
       `}</style>
 
-      {/* AREA TERSEMBUNYI KHUSUS CETAK STRUK THERMAL KASIR (58MM / 80MM) */}
       {receiptOrder && (
         <div id="printable-receipt-area" className="hidden print:block text-black text-[11px] leading-snug">
           <div className="text-center border-b border-dashed border-black pb-2 mb-2">
@@ -546,7 +558,6 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* HEADER PANEL KASIR & OWNER */}
       <header className="no-print sticky top-0 z-30 bg-[#F5F1EB]/95 backdrop-blur-md border-b border-[#E3DBD0]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -621,7 +632,6 @@ export default function AdminPage() {
       </header>
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-6">
-        {/* 4 KARTU KPI: OMZET HARI INI + PESANAN + RESERVASI + STOK */}
         <div className="no-print grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
           <div className="bg-[#FAF7F2] border border-[#DFD6C7] rounded-2xl p-4 shadow-xs">
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#1F7A44]">
@@ -651,7 +661,6 @@ export default function AdminPage() {
           </div>
         </div>
 
-        {/* TABS NAVIGASI UTAMA */}
         <div className="no-print grid grid-cols-2 sm:grid-cols-4 gap-2 bg-[#EAE3D8] p-1.5 rounded-2xl border border-[#DFD6C7] mb-5">
           <button
             type="button"
@@ -699,7 +708,6 @@ export default function AdminPage() {
           </button>
         </div>
 
-        {/* FILTER CABANG: HANYA MUNCUL JIKA LOGIN SEBAGAI OWNER (PIN 2026) */}
         {(activeTab === 'orders' || activeTab === 'reservasi') && (
           <div className="no-print flex flex-wrap items-center gap-2 mb-5">
             {authSession.role === 'owner' ? (
@@ -728,9 +736,6 @@ export default function AdminPage() {
           </div>
         )}
 
-        {/* =================================================================== */}
-        {/* TAB 1: PESANAN MASUK (DALAM SATU KOTAK PEMBATAS SCROLLABLE 2 KOLOM)  */}
-        {/* =================================================================== */}
         {activeTab === 'orders' && (
           <div className="no-print bg-[#FAF7F2] border border-[#E2D9CC] rounded-3xl p-5 sm:p-6 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-4 border-b border-[#EAE2D6]">
@@ -743,7 +748,6 @@ export default function AdminPage() {
                 </p>
               </div>
 
-              {/* Filter Status Pesanan */}
               <div className="flex gap-1.5 bg-[#EFE9DF] p-1 rounded-full border border-[#DFD6C7]">
                 {['Semua', 'Aktif', 'Selesai'].map((stLabel) => (
                   <button
@@ -862,9 +866,6 @@ export default function AdminPage() {
           </div>
         )}
 
-        {/* =================================================================== */}
-        {/* TAB 2: RESERVASI (DALAM SATU KOTAK PEMBATAS SCROLLABLE 2 KOLOM)      */}
-        {/* =================================================================== */}
         {activeTab === 'reservasi' && (
           <div className="no-print bg-[#FAF7F2] border border-[#E2D9CC] rounded-3xl p-5 sm:p-6 shadow-xs">
             <div className="pb-4 mb-4 border-b border-[#EAE2D6]">
@@ -932,9 +933,6 @@ export default function AdminPage() {
           </div>
         )}
 
-        {/* =================================================================== */}
-        {/* TAB 3: STOK MENU (SATU KOTAK PEMBATAS BESAR + GRID 2 KOLOM)         */}
-        {/* =================================================================== */}
         {activeTab === 'stok' && (
           <div className="no-print bg-[#FAF7F2] border border-[#E2D9CC] rounded-3xl p-5 sm:p-6 shadow-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-4 border-b border-[#EAE2D6]">
@@ -964,8 +962,7 @@ export default function AdminPage() {
             ) : (
               <div className="max-h-[64vh] overflow-y-auto pr-1 grid grid-cols-1 md:grid-cols-2 gap-3">
                 {filteredStockMenu.map((item) => {
-                  const isAvailable =
-                    item.tersedia !== false && String(item.tersedia).toUpperCase() !== 'FALSE';
+                  const isAvailable = Boolean(item.tersedia);
                   return (
                     <div
                       key={item.id}
@@ -1000,9 +997,6 @@ export default function AdminPage() {
           </div>
         )}
 
-        {/* =================================================================== */}
-        {/* TAB 4: GENERATOR QR MEJA                                            */}
-        {/* =================================================================== */}
         {activeTab === 'qr' && (
           <div className="bg-[#FAF7F2] border border-[#E2D9CC] rounded-3xl p-5 sm:p-6">
             <div className="no-print flex flex-wrap items-start justify-between gap-3 mb-5">

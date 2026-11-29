@@ -65,7 +65,6 @@ const isOrderFromToday = (ord) => {
   return rawDate.includes(isoToday) || rawDate.includes(idToday);
 };
 
-// Helper membaca daftar item baik dalam bentuk array maupun JSON string dari Google Sheets
 const parseOrderItems = (itemsField) => {
   if (Array.isArray(itemsField)) return itemsField;
   if (typeof itemsField === 'string' && itemsField.trim().startsWith('[')) {
@@ -94,6 +93,9 @@ export default function AdminPage() {
   const [selectedBranchFilter, setSelectedBranchFilter] = useState(
     () => authSession?.branchName || 'Semua'
   );
+  const [orderStatusFilter, setOrderStatusFilter] = useState('Semua');
+  const [menuSearchQuery, setMenuSearchQuery] = useState('');
+
   const [loading, setLoading] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
 
@@ -114,7 +116,6 @@ export default function AdminPage() {
 
   const prevBranchOrderCountRef = useRef(null);
 
-  // Reset state struk setelah dialog print browser ditutup
   useEffect(() => {
     const handleAfterPrint = () => {
       setReceiptOrder(null);
@@ -400,11 +401,19 @@ export default function AdminPage() {
   const activeBranchScope =
     authSession.role === 'kasir' ? authSession.branchName : selectedBranchFilter;
 
-  const filteredOrders = orders.filter((o) =>
+  const branchScopedOrders = orders.filter((o) =>
     activeBranchScope === 'Semua'
       ? true
       : String(o.cabang || '').toLowerCase().includes(activeBranchScope.toLowerCase())
   );
+
+  // Filter status di dalam kotak Pesanan Masuk
+  const displayedOrders = branchScopedOrders.filter((o) => {
+    const st = String(o.status || 'Menunggu').toLowerCase();
+    if (orderStatusFilter === 'Aktif') return st !== 'selesai';
+    if (orderStatusFilter === 'Selesai') return st === 'selesai';
+    return true;
+  });
 
   const filteredReservasi = reservasi.filter((r) =>
     activeBranchScope === 'Semua'
@@ -412,7 +421,13 @@ export default function AdminPage() {
       : String(r.cabang || '').toLowerCase().includes(activeBranchScope.toLowerCase())
   );
 
-  const completedTodayOrders = filteredOrders.filter(
+  const filteredStockMenu = menuList.filter(
+    (m) =>
+      String(m.nama || '').toLowerCase().includes(menuSearchQuery.toLowerCase()) ||
+      String(m.kategori || '').toLowerCase().includes(menuSearchQuery.toLowerCase())
+  );
+
+  const completedTodayOrders = branchScopedOrders.filter(
     (o) => String(o.status || '').toLowerCase() === 'selesai' && isOrderFromToday(o)
   );
   const omzetHariIni = completedTodayOrders.reduce(
@@ -619,7 +634,7 @@ export default function AdminPage() {
           <div className="bg-[#FAF7F2] border border-[#E2D9CC] rounded-2xl p-4">
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#7A6B5D]">Pesanan Masuk</p>
             <p style={serifStyle} className="text-2xl sm:text-3xl font-bold text-[#1E1611] mt-1">
-              {filteredOrders.length}
+              {branchScopedOrders.length}
             </p>
           </div>
           <div className="bg-[#FAF7F2] border border-[#E2D9CC] rounded-2xl p-4">
@@ -647,7 +662,7 @@ export default function AdminPage() {
                 : 'text-[#5C4D40] hover:text-[#1E1611]'
             }`}
           >
-            🧾 Pesanan Masuk ({filteredOrders.length})
+            🧾 Pesanan Masuk ({branchScopedOrders.length})
           </button>
           <button
             type="button"
@@ -669,7 +684,7 @@ export default function AdminPage() {
                 : 'text-[#5C4D40] hover:text-[#1E1611]'
             }`}
           >
-            ☕ Stok Menu
+            ☕ Stok Menu ({menuList.length})
           </button>
           <button
             type="button"
@@ -713,30 +728,61 @@ export default function AdminPage() {
           </div>
         )}
 
-        {/* TAB 1: PESANAN MASUK */}
+        {/* =================================================================== */}
+        {/* TAB 1: PESANAN MASUK (DALAM SATU KOTAK PEMBATAS SCROLLABLE 2 KOLOM)  */}
+        {/* =================================================================== */}
         {activeTab === 'orders' && (
-          <div className="no-print">
-            {filteredOrders.length === 0 ? (
-              <div className="bg-[#FAF7F2] border border-[#E2D9CC] rounded-3xl p-12 text-center">
+          <div className="no-print bg-[#FAF7F2] border border-[#E2D9CC] rounded-3xl p-5 sm:p-6 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-4 border-b border-[#EAE2D6]">
+              <div>
+                <h2 style={serifStyle} className="text-xl font-bold text-[#1E1611]">
+                  Antrean Pesanan {activeBranchScope !== 'Semua' ? `— ${activeBranchScope}` : ''}
+                </h2>
+                <p className="text-xs text-[#6E5F51]">
+                  Menampilkan {displayedOrders.length} dari {branchScopedOrders.length} pesanan masuk.
+                </p>
+              </div>
+
+              {/* Filter Status Pesanan */}
+              <div className="flex gap-1.5 bg-[#EFE9DF] p-1 rounded-full border border-[#DFD6C7]">
+                {['Semua', 'Aktif', 'Selesai'].map((stLabel) => (
+                  <button
+                    key={stLabel}
+                    type="button"
+                    onClick={() => setOrderStatusFilter(stLabel)}
+                    className={`px-3.5 py-1 rounded-full text-xs font-bold transition ${
+                      orderStatusFilter === stLabel
+                        ? 'bg-[#1E1611] text-[#FAF7F2]'
+                        : 'text-[#6E5F51] hover:text-[#1E1611]'
+                    }`}
+                  >
+                    {stLabel === 'Aktif' ? 'Belum Selesai' : stLabel}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {displayedOrders.length === 0 ? (
+              <div className="py-12 text-center">
                 <p className="text-3xl mb-2">🧾</p>
                 <p className="text-sm font-bold text-[#1E1611]">
-                  Belum ada pesanan masuk {authSession.role === 'kasir' ? `di cabang ${authSession.branchName}` : ''}
+                  Belum ada pesanan {orderStatusFilter !== 'Semua' ? `berstatus "${orderStatusFilter}"` : ''} {authSession.role === 'kasir' ? `di cabang ${authSession.branchName}` : ''}
                 </p>
                 <p className="text-xs text-[#7A6B5D] mt-1">
                   Pesanan dari pelanggan cabang ini akan muncul otomatis tanpa perlu reload halaman.
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {filteredOrders.map((ord, idx) => {
+              <div className="max-h-[64vh] overflow-y-auto pr-1 grid grid-cols-1 md:grid-cols-2 gap-4">
+                {displayedOrders.map((ord, idx) => {
                   const parsedItems = parseOrderItems(ord.items || ord.items_json);
                   return (
                     <div
                       key={ord.order_id || idx}
-                      className="bg-[#FAF7F2] border border-[#E2D9CC] rounded-2xl p-5 shadow-xs flex flex-col justify-between"
+                      className="bg-[#F5F1EB]/70 border border-[#DFD6C7] rounded-2xl p-4 flex flex-col justify-between"
                     >
                       <div>
-                        <div className="flex justify-between items-start gap-2 border-b border-dashed border-[#D6CBB9] pb-3 mb-3">
+                        <div className="flex justify-between items-start gap-2 border-b border-dashed border-[#D6CBB9] pb-2.5 mb-2.5">
                           <div>
                             <span className="text-[10px] font-bold uppercase tracking-wider text-[#A86224]">
                               {ord.cabang} • {ord.tipe_order} {ord.no_meja && ord.no_meja !== '-' ? `(Meja ${ord.no_meja})` : ''}
@@ -746,7 +792,7 @@ export default function AdminPage() {
                             </h3>
                           </div>
                           <span
-                            className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${
+                            className={`text-[10px] font-bold px-2.5 py-1 rounded-full shrink-0 ${
                               String(ord.status || '').toLowerCase() === 'selesai'
                                 ? 'bg-[#E9F5EE] text-[#1F7A44]'
                                 : 'bg-[#EFE5D8] text-[#9A561A]'
@@ -756,7 +802,7 @@ export default function AdminPage() {
                           </span>
                         </div>
 
-                        <div className="text-xs text-[#4A3D32] space-y-1 mb-3">
+                        <div className="text-xs text-[#4A3D32] space-y-1 mb-2.5">
                           {parsedItems ? (
                             parsedItems.map((it, i) => (
                               <p key={i}>
@@ -769,13 +815,13 @@ export default function AdminPage() {
                         </div>
 
                         {ord.catatan && ord.catatan !== '-' && (
-                          <p className="text-[11px] bg-[#F3EDE3] text-[#5C4D40] px-3 py-1.5 rounded-lg mb-3">
+                          <p className="text-[11px] bg-[#FAF7F2] border border-[#E5DDD0] text-[#5C4D40] px-3 py-1.5 rounded-lg mb-2.5">
                             📝 Catatan: {ord.catatan}
                           </p>
                         )}
                       </div>
 
-                      <div className="pt-3 border-t border-[#EAE2D6] flex flex-wrap items-center justify-between gap-2">
+                      <div className="pt-2.5 border-t border-[#E3DBD0] flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <p className="text-[10px] text-[#7A6B5D]">{ord.metode_bayar}</p>
                           <p className="font-extrabold text-sm text-[#1E1611]">
@@ -788,14 +834,14 @@ export default function AdminPage() {
                             type="button"
                             onClick={() => handlePrintReceipt(ord)}
                             title="Cetak Struk Thermal 58mm / 80mm"
-                            className="bg-[#FAF7F2] hover:bg-[#EAE3D8] border border-[#D4C8B8] text-[#1E1611] text-xs font-bold px-3 py-1.5 rounded-full transition"
+                            className="bg-[#FAF7F2] hover:bg-[#EAE3D8] border border-[#D4C8B8] text-[#1E1611] text-xs font-bold px-2.5 py-1.5 rounded-full transition"
                           >
                             🖨️ Struk
                           </button>
                           <button
                             type="button"
                             onClick={() => handleUpdateOrderStatus(ord.order_id, 'Diproses')}
-                            className="bg-[#EFE5D8] hover:bg-[#E2D1BC] text-[#8C4E18] text-xs font-bold px-3 py-1.5 rounded-full transition"
+                            className="bg-[#EFE5D8] hover:bg-[#E2D1BC] text-[#8C4E18] text-xs font-bold px-2.5 py-1.5 rounded-full transition"
                           >
                             ☕ Proses
                           </button>
@@ -816,11 +862,22 @@ export default function AdminPage() {
           </div>
         )}
 
-        {/* TAB 2: RESERVASI */}
+        {/* =================================================================== */}
+        {/* TAB 2: RESERVASI (DALAM SATU KOTAK PEMBATAS SCROLLABLE 2 KOLOM)      */}
+        {/* =================================================================== */}
         {activeTab === 'reservasi' && (
-          <div className="no-print">
+          <div className="no-print bg-[#FAF7F2] border border-[#E2D9CC] rounded-3xl p-5 sm:p-6 shadow-xs">
+            <div className="pb-4 mb-4 border-b border-[#EAE2D6]">
+              <h2 style={serifStyle} className="text-xl font-bold text-[#1E1611]">
+                Daftar Reservasi &amp; Booking Tempat
+              </h2>
+              <p className="text-xs text-[#6E5F51]">
+                Total {filteredReservasi.length} jadwal reservasi tercatat.
+              </p>
+            </div>
+
             {filteredReservasi.length === 0 ? (
-              <div className="bg-[#FAF7F2] border border-[#E2D9CC] rounded-3xl p-12 text-center">
+              <div className="py-12 text-center">
                 <p className="text-3xl mb-2">📅</p>
                 <p className="text-sm font-bold text-[#1E1611]">
                   Belum ada jadwal reservasi {authSession.role === 'kasir' ? `di cabang ${authSession.branchName}` : ''}
@@ -830,34 +887,36 @@ export default function AdminPage() {
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="max-h-[64vh] overflow-y-auto pr-1 grid grid-cols-1 md:grid-cols-2 gap-4">
                 {filteredReservasi.map((rsv, idx) => (
                   <div
                     key={rsv.kode_booking || idx}
-                    className="bg-[#FAF7F2] border border-[#E2D9CC] rounded-2xl p-5 shadow-xs"
+                    className="bg-[#F5F1EB]/70 border border-[#DFD6C7] rounded-2xl p-4 flex flex-col justify-between"
                   >
-                    <div className="flex justify-between items-start border-b border-dashed border-[#D6CBB9] pb-3 mb-3">
-                      <div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#A86224]">
-                          {rsv.cabang} • {rsv.area}
+                    <div>
+                      <div className="flex justify-between items-start border-b border-dashed border-[#D6CBB9] pb-2.5 mb-2.5">
+                        <div>
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#A86224]">
+                            {rsv.cabang} • {rsv.area}
+                          </span>
+                          <h3 className="font-extrabold text-base text-[#1E1611]">
+                            {rsv.nama_pemesan} ({rsv.jumlah_orang} Orang)
+                          </h3>
+                        </div>
+                        <span className="bg-[#EFE5D8] text-[#9A561A] text-[10px] font-bold px-2.5 py-1 rounded-full shrink-0">
+                          {rsv.status || 'Menunggu Konfirmasi'}
                         </span>
-                        <h3 className="font-extrabold text-base text-[#1E1611]">
-                          {rsv.nama_pemesan} ({rsv.jumlah_orang} Orang)
-                        </h3>
                       </div>
-                      <span className="bg-[#EFE5D8] text-[#9A561A] text-[10px] font-bold px-2.5 py-1 rounded-full">
-                        {rsv.status || 'Menunggu Konfirmasi'}
-                      </span>
+
+                      <div className="text-xs text-[#4A3D32] space-y-1 mb-3">
+                        <p>📅 <strong>{rsv.tanggal_acara}</strong> pukul <strong>{rsv.jam_acara} WIB</strong></p>
+                        <p>📱 WhatsApp: <strong>{rsv.no_wa}</strong></p>
+                        <p>🍽️ Pre-Order: {rsv.preorder_menu || '-'}</p>
+                        <p>📝 Catatan: {rsv.catatan || '-'}</p>
+                      </div>
                     </div>
 
-                    <div className="text-xs text-[#4A3D32] space-y-1 mb-4">
-                      <p>📅 <strong>{rsv.tanggal_acara}</strong> pukul <strong>{rsv.jam_acara} WIB</strong></p>
-                      <p>📱 WhatsApp: <strong>{rsv.no_wa}</strong></p>
-                      <p>🍽️ Pre-Order: {rsv.preorder_menu || '-'}</p>
-                      <p>📝 Catatan: {rsv.catatan || '-'}</p>
-                    </div>
-
-                    <div className="flex justify-end gap-2 pt-3 border-t border-[#EAE2D6]">
+                    <div className="flex justify-end gap-2 pt-2.5 border-t border-[#E3DBD0]">
                       <button
                         type="button"
                         onClick={() => handleUpdateReservasiStatus(rsv.kode_booking, 'Terkonfirmasi')}
@@ -873,34 +932,51 @@ export default function AdminPage() {
           </div>
         )}
 
-        {/* TAB 3: STOK MENU */}
+        {/* =================================================================== */}
+        {/* TAB 3: STOK MENU (SATU KOTAK PEMBATAS BESAR + GRID 2 KOLOM)         */}
+        {/* =================================================================== */}
         {activeTab === 'stok' && (
-          <div className="no-print bg-[#FAF7F2] border border-[#E2D9CC] rounded-3xl p-5 sm:p-6">
-            <div className="mb-4">
-              <h2 style={serifStyle} className="text-xl font-bold text-[#1E1611]">
-                Kontrol Ketersediaan Menu
-              </h2>
-              <p className="text-xs text-[#6E5F51]">
-                Matikan status menu secara real-time jika bahan baku habis agar tidak dipesan pelanggan.
-              </p>
+          <div className="no-print bg-[#FAF7F2] border border-[#E2D9CC] rounded-3xl p-5 sm:p-6 shadow-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-4 border-b border-[#EAE2D6]">
+              <div>
+                <h2 style={serifStyle} className="text-xl font-bold text-[#1E1611]">
+                  Kontrol Ketersediaan Menu
+                </h2>
+                <p className="text-xs text-[#6E5F51]">
+                  Matikan status menu secara real-time jika bahan baku habis agar tidak dipesan pelanggan.
+                </p>
+              </div>
+              <input
+                type="text"
+                value={menuSearchQuery}
+                onChange={(e) => setMenuSearchQuery(e.target.value)}
+                placeholder="🔍 Cari nama menu..."
+                className="w-full sm:w-64 bg-[#F5F1EB] border border-[#DDD3C5] rounded-xl px-3.5 py-2 text-xs text-[#1E1611] placeholder-[#9A8B7C] outline-none focus:border-[#A86224]"
+              />
             </div>
 
-            {menuList.length === 0 ? (
-              <p className="text-xs text-[#7A6B5D] py-8 text-center">
-                Data menu belum terhubung ke server atau masih memuat.
+            {filteredStockMenu.length === 0 ? (
+              <p className="text-xs text-[#7A6B5D] py-10 text-center">
+                {menuList.length === 0
+                  ? 'Data menu belum terhubung ke server atau masih memuat.'
+                  : 'Menu yang dicari tidak ditemukan.'}
               </p>
             ) : (
-              <div className="divide-y divide-[#EAE2D6]">
-                {menuList.map((item) => {
+              <div className="max-h-[64vh] overflow-y-auto pr-1 grid grid-cols-1 md:grid-cols-2 gap-3">
+                {filteredStockMenu.map((item) => {
                   const isAvailable =
                     item.tersedia !== false && String(item.tersedia).toUpperCase() !== 'FALSE';
                   return (
                     <div
                       key={item.id}
-                      className="py-3 flex items-center justify-between gap-3"
+                      className={`border rounded-2xl px-4 py-3 flex items-center justify-between gap-3 transition ${
+                        isAvailable
+                          ? 'bg-[#F5F1EB]/60 border-[#E2D9CC]'
+                          : 'bg-[#FBEAEA]/40 border-[#EBC2C2]'
+                      }`}
                     >
-                      <div>
-                        <p className="font-bold text-sm text-[#1E1611]">{item.nama}</p>
+                      <div className="min-w-0">
+                        <p className="font-bold text-sm text-[#1E1611] truncate">{item.nama}</p>
                         <p className="text-xs text-[#7A6B5D]">
                           {item.kategori} • Rp {Number(item.harga || 0).toLocaleString('id-ID')}
                         </p>
@@ -908,10 +984,10 @@ export default function AdminPage() {
                       <button
                         type="button"
                         onClick={() => handleToggleMenuStock(item.id, isAvailable)}
-                        className={`px-4 py-1.5 rounded-full text-xs font-bold transition ${
+                        className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition ${
                           isAvailable
-                            ? 'bg-[#E9F5EE] text-[#1F7A44] border border-[#B8DEC7]'
-                            : 'bg-[#FBEAEA] text-[#B83232] border border-[#EBC2C2]'
+                            ? 'bg-[#E9F5EE] text-[#1F7A44] border border-[#B8DEC7] hover:bg-[#D9EFE2]'
+                            : 'bg-[#FBEAEA] text-[#B83232] border border-[#EBC2C2] hover:bg-[#F6D6D6]'
                         }`}
                       >
                         {isAvailable ? '● Tersedia' : '● Habis'}
@@ -924,7 +1000,9 @@ export default function AdminPage() {
           </div>
         )}
 
-        {/* TAB 4: GENERATOR QR MEJA */}
+        {/* =================================================================== */}
+        {/* TAB 4: GENERATOR QR MEJA                                            */}
+        {/* =================================================================== */}
         {activeTab === 'qr' && (
           <div className="bg-[#FAF7F2] border border-[#E2D9CC] rounded-3xl p-5 sm:p-6">
             <div className="no-print flex flex-wrap items-start justify-between gap-3 mb-5">

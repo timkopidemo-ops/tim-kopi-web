@@ -33,6 +33,7 @@ export default function AdminPage() {
   const [qrBranch, setQrBranch] = useState('sukajati');
   const [qrTableStart, setQrTableStart] = useState(1);
   const [qrTableEnd, setQrTableEnd] = useState(8);
+  const [downloadingMeja, setDownloadingMeja] = useState(null);
 
   const handleLogin = (e) => {
     e.preventDefault();
@@ -125,9 +126,80 @@ export default function AdminPage() {
     } catch (e) {}
   };
 
-  // =========================================================================
-  // LAYAR KUNCI PIN (WARM CREAM POS STYLE)
-  // =========================================================================
+  // Render kartu stiker QR utuh menjadi file PNG siap cetak
+  const handleDownloadStickerPng = async (mejaNo, branchLabel, qrImgUrl) => {
+    setDownloadingMeja(mejaNo);
+    try {
+      const response = await fetch(qrImgUrl);
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = reject;
+        img.src = objectUrl;
+      });
+
+      const canvas = document.createElement('canvas');
+      canvas.width = 600;
+      canvas.height = 760;
+      const ctx = canvas.getContext('2d');
+
+      // Latar belakang krem hangat
+      ctx.fillStyle = '#FAF7F2';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Bingkai garis elegan
+      ctx.strokeStyle = '#1E1611';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(24, 24, canvas.width - 48, canvas.height - 48);
+
+      // Judul Cabang
+      ctx.fillStyle = '#A86224';
+      ctx.font = 'bold 24px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`TIM KOPI ${branchLabel.toUpperCase()}`, canvas.width / 2, 95);
+
+      // Nomor Meja Besar
+      ctx.fillStyle = '#1E1611';
+      ctx.font = 'bold 56px Georgia, serif';
+      ctx.fillText(`MEJA ${mejaNo}`, canvas.width / 2, 165);
+
+      // Kotak putih di belakang QR
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(110, 200, 380, 380);
+      ctx.strokeStyle = '#DFD6C7';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(110, 200, 380, 380);
+
+      // Gambar QR Code
+      ctx.drawImage(img, 130, 220, 340, 340);
+
+      // Instruksi Scan di Bawah
+      ctx.fillStyle = '#1E1611';
+      ctx.font = 'bold 24px sans-serif';
+      ctx.fillText('SCAN UNTUK LIHAT MENU & PESAN', canvas.width / 2, 645);
+
+      ctx.fillStyle = '#7A6B5D';
+      ctx.font = '20px sans-serif';
+      ctx.fillText('Kopi Enak, Harga Merakyat', canvas.width / 2, 685);
+
+      const pngUrl = canvas.toDataURL('image/png');
+      const link = document.createElement('a');
+      link.download = `QR-TimKopi-${branchLabel.replace(/\s+/g, '-')}-Meja-${mejaNo}.png`;
+      link.href = pngUrl;
+      link.click();
+
+      URL.revokeObjectURL(objectUrl);
+    } catch (err) {
+      alert('Gagal mengunduh gambar stiker QR. Coba gunakan tombol Cetak Semua (PDF).');
+    } finally {
+      setDownloadingMeja(null);
+    }
+  };
+
   if (!isAuthenticated) {
     return (
       <div className="min-h-screen bg-[#F5F1EB] text-[#1E1611] flex items-center justify-center p-4">
@@ -186,7 +258,6 @@ export default function AdminPage() {
     );
   }
 
-  // Filter berdasarkan cabang
   const filteredOrders = orders.filter((o) =>
     selectedBranchFilter === 'Semua'
       ? true
@@ -212,9 +283,24 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F1EB] text-[#1E1611] pb-16">
+    <div className="min-h-screen bg-[#F5F1EB] text-[#1E1611] pb-16 print:bg-white print:pb-0">
+      {/* STYLE KHUSUS CETAK A4 AGAR HANYA STIKER QR YANG TERCETAK */}
+      <style>{`
+        @media print {
+          body * { visibility: hidden; }
+          #printable-qr-area, #printable-qr-area * { visibility: visible; }
+          #printable-qr-area {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+          }
+          .no-print { display: none !important; }
+        }
+      `}</style>
+
       {/* HEADER PANEL KASIR & OWNER */}
-      <header className="sticky top-0 z-30 bg-[#F5F1EB]/95 backdrop-blur-md border-b border-[#E3DBD0]">
+      <header className="no-print sticky top-0 z-30 bg-[#F5F1EB]/95 backdrop-blur-md border-b border-[#E3DBD0]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <img
@@ -268,7 +354,7 @@ export default function AdminPage() {
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-6">
         {/* RINGKASAN OPERASIONAL CEPAT (KPI CARDS) */}
-        <div className="grid grid-cols-3 gap-3 sm:gap-4 mb-6">
+        <div className="no-print grid grid-cols-3 gap-3 sm:gap-4 mb-6">
           <div className="bg-[#FAF7F2] border border-[#E2D9CC] rounded-2xl p-4">
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#7A6B5D]">Pesanan Masuk</p>
             <p style={serifStyle} className="text-2xl sm:text-3xl font-bold text-[#1E1611] mt-1">
@@ -290,7 +376,7 @@ export default function AdminPage() {
         </div>
 
         {/* TABS NAVIGASI UTAMA */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-[#EAE3D8] p-1.5 rounded-2xl border border-[#DFD6C7] mb-5">
+        <div className="no-print grid grid-cols-2 sm:grid-cols-4 gap-2 bg-[#EAE3D8] p-1.5 rounded-2xl border border-[#DFD6C7] mb-5">
           <button
             type="button"
             onClick={() => setActiveTab('orders')}
@@ -339,7 +425,7 @@ export default function AdminPage() {
 
         {/* FILTER CABANG (PILL BUTTONS) */}
         {(activeTab === 'orders' || activeTab === 'reservasi') && (
-          <div className="flex flex-wrap items-center gap-2 mb-5">
+          <div className="no-print flex flex-wrap items-center gap-2 mb-5">
             <span className="text-xs font-bold text-[#6E5F51] mr-1">Filter Cabang:</span>
             {['Semua', ...CABANG_LIST.map((c) => c.nama)].map((branchName) => (
               <button
@@ -358,9 +444,7 @@ export default function AdminPage() {
           </div>
         )}
 
-        {/* =================================================================== */}
-        {/* TAB 1: PESANAN MASUK                                                */}
-        {/* =================================================================== */}
+        {/* TAB 1: PESANAN MASUK */}
         {activeTab === 'orders' && (
           <div>
             {filteredOrders.length === 0 ? (
@@ -444,9 +528,7 @@ export default function AdminPage() {
           </div>
         )}
 
-        {/* =================================================================== */}
-        {/* TAB 2: RESERVASI                                                    */}
-        {/* =================================================================== */}
+        {/* TAB 2: RESERVASI */}
         {activeTab === 'reservasi' && (
           <div>
             {filteredReservasi.length === 0 ? (
@@ -501,9 +583,7 @@ export default function AdminPage() {
           </div>
         )}
 
-        {/* =================================================================== */}
-        {/* TAB 3: STOK MENU                                                    */}
-        {/* =================================================================== */}
+        {/* TAB 3: STOK MENU */}
         {activeTab === 'stok' && (
           <div className="bg-[#FAF7F2] border border-[#E2D9CC] rounded-3xl p-5 sm:p-6">
             <div className="mb-4">
@@ -554,21 +634,28 @@ export default function AdminPage() {
           </div>
         )}
 
-        {/* =================================================================== */}
-        {/* TAB 4: GENERATOR QR MEJA                                            */}
-        {/* =================================================================== */}
+        {/* TAB 4: GENERATOR QR MEJA (CETAK A4 + UNDUH PNG PER MEJA) */}
         {activeTab === 'qr' && (
           <div className="bg-[#FAF7F2] border border-[#E2D9CC] rounded-3xl p-5 sm:p-6">
-            <div className="mb-5">
-              <h2 style={serifStyle} className="text-xl font-bold text-[#1E1611]">
-                Cetak QR Code Meja Kafe
-              </h2>
-              <p className="text-xs text-[#6E5F51]">
-                Pelanggan yang memindai QR ini akan langsung masuk ke menu cabang tanpa perlu memilih cabang atau mengisi nomor meja.
-              </p>
+            <div className="no-print flex flex-wrap items-start justify-between gap-3 mb-5">
+              <div>
+                <h2 style={serifStyle} className="text-xl font-bold text-[#1E1611]">
+                  Cetak QR Code Meja Kafe
+                </h2>
+                <p className="text-xs text-[#6E5F51]">
+                  Pelanggan yang memindai QR ini akan langsung masuk ke menu cabang tanpa perlu memilih cabang atau mengisi nomor meja.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="bg-[#1E1611] hover:bg-[#A86224] text-[#FAF7F2] font-bold text-xs px-4 py-2.5 rounded-full transition flex items-center gap-1.5 shadow-sm shrink-0"
+              >
+                <span>🖨️</span> Cetak Semua / Simpan PDF ({generatedTables.length} Meja)
+              </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-[#F3EDE3] p-4 rounded-2xl border border-[#E2D9CC] mb-6">
+            <div className="no-print grid grid-cols-1 sm:grid-cols-3 gap-3 bg-[#F3EDE3] p-4 rounded-2xl border border-[#E2D9CC] mb-6">
               <div>
                 <label className="block text-xs font-bold text-[#4A3D32] mb-1">Pilih Cabang</label>
                 <select
@@ -607,10 +694,10 @@ export default function AdminPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div id="printable-qr-area" className="grid grid-cols-2 sm:grid-cols-4 gap-4 print:grid-cols-3 print:gap-3">
               {generatedTables.map((mejaNo) => {
                 const targetUrl = `${baseOrigin}/?cabang=${qrBranch}&meja=${mejaNo}`;
-                const qrImgUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(
+                const qrImgUrl = `https://api.qrserver.com/v1/create-qr-code/?size=340x340&data=${encodeURIComponent(
                   targetUrl
                 )}`;
                 const branchLabel = CABANG_LIST.find((c) => c.id === qrBranch)?.nama || qrBranch;
@@ -618,27 +705,43 @@ export default function AdminPage() {
                 return (
                   <div
                     key={mejaNo}
-                    className="bg-white border border-[#DFD6C7] rounded-2xl p-4 text-center shadow-xs"
+                    className="bg-white border-2 border-[#DFD6C7] print:border-[#1E1611] rounded-2xl p-4 text-center shadow-xs break-inside-avoid flex flex-col justify-between"
                   >
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-[#A86224]">
-                      TIM KOPI {branchLabel}
-                    </p>
-                    <p style={serifStyle} className="text-lg font-bold text-[#1E1611] mb-2">
-                      MEJA {mejaNo}
-                    </p>
-                    <img
-                      src={qrImgUrl}
-                      alt={`QR Meja ${mejaNo}`}
-                      className="w-32 h-32 mx-auto mb-2.5 rounded-lg"
-                    />
-                    <a
-                      href={targetUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-block text-[11px] font-bold text-[#A86224] hover:underline"
-                    >
-                      Tes Link QR ↗
-                    </a>
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-[#A86224]">
+                        TIM KOPI {branchLabel}
+                      </p>
+                      <p style={serifStyle} className="text-lg font-bold text-[#1E1611] mb-2">
+                        MEJA {mejaNo}
+                      </p>
+                      <img
+                        src={qrImgUrl}
+                        alt={`QR Meja ${mejaNo}`}
+                        className="w-32 h-32 mx-auto mb-2 rounded-lg"
+                      />
+                      <p className="hidden print:block text-[9px] font-bold text-[#1E1611] mt-1">
+                        SCAN UNTUK PESAN &amp; MENU
+                      </p>
+                    </div>
+
+                    <div className="no-print pt-2 border-t border-[#F0EAE0] flex items-center justify-center gap-2 mt-1">
+                      <button
+                        type="button"
+                        disabled={downloadingMeja === mejaNo}
+                        onClick={() => handleDownloadStickerPng(mejaNo, branchLabel, qrImgUrl)}
+                        className="bg-[#EFE5D8] hover:bg-[#E2D1BC] text-[#8C4E18] text-[11px] font-bold px-2.5 py-1 rounded-lg transition"
+                      >
+                        {downloadingMeja === mejaNo ? '...' : '⬇ Unduh'}
+                      </button>
+                      <a
+                        href={targetUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="bg-[#F5F1EB] hover:bg-[#EAE3D8] text-[#4A3D32] text-[11px] font-bold px-2.5 py-1 rounded-lg transition"
+                      >
+                        Tes Link ↗
+                      </a>
+                    </div>
                   </div>
                 );
               })}

@@ -420,6 +420,7 @@ export default function HomePage() {
       });
 
       const bookingCode = res?.kode_booking || `RSV-${Math.floor(1000 + Math.random() * 9000)}`;
+      const targetWa = String(branchObj?.wa_admin || DEFAULT_WA).replace(/[^0-9]/g, '');
       const waMsg =
         `Halo Admin Reservasi *Tim Kopi (${branchObj?.nama})*! ☕✨\n` +
         `Saya ingin konfirmasi booking tempat dengan detail berikut:\n\n` +
@@ -433,7 +434,7 @@ export default function HomePage() {
         `📝 *Catatan:* ${rsvNote.trim() || '-'}\n\n` +
         `Mohon info ketersediaan tempatnya ya kak, terima kasih! 🙏`;
 
-      const waUrl = `https://wa.me/${DEFAULT_WA}?text=${encodeURIComponent(waMsg)}`;
+      const waUrl = `https://wa.me/${targetWa}?text=${encodeURIComponent(waMsg)}`;
       setRsvSuccess({
         bookingCode,
         branchName: branchObj?.nama,

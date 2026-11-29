@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { timKopiApi } from '../gasApi';
 
 const DRAFT_KEY = "timkopi_checkout_draft_v2";
-const DEFAULT_WA = "6282298976387";
+const DEFAULT_WA = "6281958085966";
 
 const LOGO_URL = "/logo tim kopi.jpeg";
 

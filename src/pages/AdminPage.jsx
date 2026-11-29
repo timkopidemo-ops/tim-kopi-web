@@ -76,6 +76,31 @@ const parseOrderItems = (itemsField) => {
   return null;
 };
 
+const normalizeMenuItem = (m) => {
+  const fallbackBool =
+    m.tersedia !== false &&
+    String(m.tersedia).toUpperCase() !== 'FALSE' &&
+    String(m.tersedia).toUpperCase() !== 'HABIS';
+
+  const rawMap = m.stockByBranch && typeof m.stockByBranch === 'object' ? m.stockByBranch : {};
+  const stockByBranch = {
+    sukajati:
+      rawMap.sukajati !== undefined ? Boolean(rawMap.sukajati) : fallbackBool,
+    'tpk-vintage':
+      rawMap['tpk-vintage'] !== undefined ? Boolean(rawMap['tpk-vintage']) : fallbackBool,
+    'express-cipancuh':
+      rawMap['express-cipancuh'] !== undefined ? Boolean(rawMap['express-cipancuh']) : fallbackBool,
+    wanguk:
+      rawMap.wanguk !== undefined ? Boolean(rawMap.wanguk) : fallbackBool,
+  };
+
+  return {
+    ...m,
+    stockByBranch,
+    tersedia: fallbackBool,
+  };
+};
+
 export default function AdminPage() {
   const [authSession, setAuthSession] = useState(() => {
     try {
@@ -92,6 +117,9 @@ export default function AdminPage() {
   const [activeTab, setActiveTab] = useState('orders');
   const [selectedBranchFilter, setSelectedBranchFilter] = useState(
     () => authSession?.branchName || 'Semua'
+  );
+  const [stockBranchId, setStockBranchId] = useState(
+    () => (authSession?.role === 'kasir' ? authSession.branchId : 'sukajati')
   );
   const [orderStatusFilter, setOrderStatusFilter] = useState('Semua');
   const [menuSearchQuery, setMenuSearchQuery] = useState('');
@@ -140,6 +168,9 @@ export default function AdminPage() {
       setSelectedBranchFilter(matchedRole.branchName);
       if (matchedRole.role === 'kasir') {
         setQrBranch(matchedRole.branchId);
+        setStockBranchId(matchedRole.branchId);
+      } else {
+        setStockBranchId('sukajati');
       }
       setPinError(false);
       prevBranchOrderCountRef.current = null;
@@ -165,15 +196,7 @@ export default function AdminPage() {
       ]);
 
       if (initRes.status === 'fulfilled' && Array.isArray(initRes.value?.menu)) {
-        setMenuList(
-          initRes.value.menu.map((m) => ({
-            ...m,
-            tersedia:
-              m.tersedia !== false &&
-              String(m.tersedia).toUpperCase() !== 'FALSE' &&
-              String(m.tersedia).toUpperCase() !== 'HABIS',
-          }))
-        );
+        setMenuList(initRes.value.menu.map(normalizeMenuItem));
       }
 
       let latestOrders = [];
@@ -254,29 +277,49 @@ export default function AdminPage() {
     } catch (e) {}
   };
 
-  // Sinkron dengan Code.gs: action "toggleMenuStock" & payload "menu_id"
+  const activeStockBranch =
+    authSession?.role === 'kasir' ? authSession.branchId : stockBranchId;
+
+  const getItemStockByBranch = (item, branchId) => {
+    if (item?.stockByBranch && Object.prototype.hasOwnProperty.call(item.stockByBranch, branchId)) {
+      return Boolean(item.stockByBranch[branchId]);
+    }
+    return Boolean(item?.tersedia);
+  };
+
+  // Sinkron dengan Code.gs: action "toggleMenuStock", payload "menu_id" & "branch_id"
   const handleToggleMenuStock = async (menuId, currentStatus) => {
     const nextStatus = !currentStatus;
+    const targetBranch = activeStockBranch;
+
     setMenuList((prev) =>
-      prev.map((m) => (m.id === menuId ? { ...m, tersedia: nextStatus } : m))
+      prev.map((m) => {
+        if (m.id !== menuId) return m;
+        const nextMap = Object.assign({}, m.stockByBranch || {}, {
+          [targetBranch]: nextStatus,
+        });
+        return {
+          ...m,
+          stockByBranch: nextMap,
+          tersedia: nextStatus,
+        };
+      })
     );
+
     try {
       const res = await timKopiApi.postAction({
         action: 'toggleMenuStock',
         menu_id: menuId,
+        branch_id: targetBranch,
         tersedia: nextStatus,
       });
       if (res?.error) {
-        alert('Gagal menyimpan stok ke Google Sheets: ' + res.error);
-        setMenuList((prev) =>
-          prev.map((m) => (m.id === menuId ? { ...m, tersedia: currentStatus } : m))
-        );
+        alert('Gagal menyimpan stok per cabang ke Google Sheets: ' + res.error);
+        fetchAllAdminData(true);
       }
     } catch (e) {
       alert('Terjadi kendala saat memperbarui stok menu.');
-      setMenuList((prev) =>
-        prev.map((m) => (m.id === menuId ? { ...m, tersedia: currentStatus } : m))
-      );
+      fetchAllAdminData(true);
     }
   };
 
@@ -451,7 +494,12 @@ export default function AdminPage() {
     0
   );
 
-  const unavailableCount = menuList.filter((m) => !m.tersedia).length;
+  const unavailableCount = menuList.filter(
+    (m) => !getItemStockByBranch(m, activeStockBranch)
+  ).length;
+
+  const activeStockBranchLabel =
+    CABANG_LIST.find((c) => c.id === activeStockBranch)?.nama || activeStockBranch;
 
   const baseOrigin = window.location.origin;
   const generatedTables = [];
@@ -654,7 +702,9 @@ export default function AdminPage() {
             </p>
           </div>
           <div className="bg-[#FAF7F2] border border-[#E2D9CC] rounded-2xl p-4">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#7A6B5D]">Menu Habis</p>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#7A6B5D]">
+              Menu Habis ({activeStockBranchLabel})
+            </p>
             <p style={serifStyle} className="text-2xl sm:text-3xl font-bold text-[#B83232] mt-1">
               {unavailableCount}
             </p>
@@ -935,22 +985,43 @@ export default function AdminPage() {
 
         {activeTab === 'stok' && (
           <div className="no-print bg-[#FAF7F2] border border-[#E2D9CC] rounded-3xl p-5 sm:p-6 shadow-xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-4 border-b border-[#EAE2D6]">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 mb-4 border-b border-[#EAE2D6]">
               <div>
                 <h2 style={serifStyle} className="text-xl font-bold text-[#1E1611]">
-                  Kontrol Ketersediaan Menu
+                  Kontrol Ketersediaan Menu — {activeStockBranchLabel}
                 </h2>
                 <p className="text-xs text-[#6E5F51]">
-                  Matikan status menu secara real-time jika bahan baku habis agar tidak dipesan pelanggan.
+                  Perubahan stok berlaku khusus untuk cabang <strong>{activeStockBranchLabel}</strong> tanpa memengaruhi cabang lain.
                 </p>
               </div>
-              <input
-                type="text"
-                value={menuSearchQuery}
-                onChange={(e) => setMenuSearchQuery(e.target.value)}
-                placeholder="🔍 Cari nama menu..."
-                className="w-full sm:w-64 bg-[#F5F1EB] border border-[#DDD3C5] rounded-xl px-3.5 py-2 text-xs text-[#1E1611] placeholder-[#9A8B7C] outline-none focus:border-[#A86224]"
-              />
+
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                {authSession.role === 'owner' ? (
+                  <select
+                    value={stockBranchId}
+                    onChange={(e) => setStockBranchId(e.target.value)}
+                    className="bg-[#F5F1EB] border border-[#DDD3C5] rounded-xl px-3.5 py-2 text-xs font-bold text-[#1E1611] outline-none focus:border-[#A86224]"
+                  >
+                    {CABANG_LIST.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        Cabang: {c.nama}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <div className="inline-flex items-center bg-[#EFE5D8] border border-[#DEC9AF] text-[#8C4E18] text-xs font-bold px-3.5 py-2 rounded-xl">
+                    🔒 Cabang {authSession.branchName}
+                  </div>
+                )}
+
+                <input
+                  type="text"
+                  value={menuSearchQuery}
+                  onChange={(e) => setMenuSearchQuery(e.target.value)}
+                  placeholder="🔍 Cari nama menu..."
+                  className="w-full sm:w-56 bg-[#F5F1EB] border border-[#DDD3C5] rounded-xl px-3.5 py-2 text-xs text-[#1E1611] placeholder-[#9A8B7C] outline-none focus:border-[#A86224]"
+                />
+              </div>
             </div>
 
             {filteredStockMenu.length === 0 ? (
@@ -962,7 +1033,7 @@ export default function AdminPage() {
             ) : (
               <div className="max-h-[64vh] overflow-y-auto pr-1 grid grid-cols-1 md:grid-cols-2 gap-3">
                 {filteredStockMenu.map((item) => {
-                  const isAvailable = Boolean(item.tersedia);
+                  const isAvailable = getItemStockByBranch(item, activeStockBranch);
                   return (
                     <div
                       key={item.id}

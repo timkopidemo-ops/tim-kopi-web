@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { timKopiApi } from '../gasApi';
 
@@ -22,35 +22,102 @@ const CABANG_LIST = [
 
 const serifStyle = { fontFamily: "'Playfair Display', Georgia, serif" };
 
-const playNotificationChime = () => {
+// Pemutar Audio Bel Kustom dari public/bel-order.mp3
+const CUSTOM_BELL_URL = '/bel-order.mp3';
+let sharedAudioElement = null;
+let audioUnlocked = false;
+
+const getSharedBellAudio = () => {
+  if (!sharedAudioElement) {
+    sharedAudioElement = new Audio(CUSTOM_BELL_URL);
+    sharedAudioElement.preload = 'auto';
+  }
+  return sharedAudioElement;
+};
+
+const unlockBellAudio = () => {
+  if (audioUnlocked) return;
   try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const now = ctx.currentTime;
-
-    const osc1 = ctx.createOscillator();
-    const gain1 = ctx.createGain();
-    osc1.type = 'sine';
-    osc1.frequency.setValueAtTime(880, now);
-    gain1.gain.setValueAtTime(0.18, now);
-    gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
-    osc1.connect(gain1);
-    gain1.connect(ctx.destination);
-    osc1.start(now);
-    osc1.stop(now + 0.35);
-
-    const osc2 = ctx.createOscillator();
-    const gain2 = ctx.createGain();
-    osc2.type = 'sine';
-    osc2.frequency.setValueAtTime(1174.66, now + 0.15);
-    gain2.gain.setValueAtTime(0.2, now + 0.15);
-    gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
-    osc2.connect(gain2);
-    osc2.connect(ctx.destination);
-    osc2.start(now + 0.15);
-    osc2.stop(now + 0.6);
+    const audio = getSharedBellAudio();
+    audio.muted = true;
+    const p = audio.play();
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        audio.pause();
+        audio.currentTime = 0;
+        audio.muted = false;
+        audio.volume = 1;
+        audioUnlocked = true;
+      }).catch(() => {
+        audio.muted = false;
+      });
+    }
   } catch (e) {}
+};
+
+const requestBrowserNotificationPermission = () => {
+  if (typeof window !== 'undefined' && 'Notification' in window) {
+    if (Notification.permission === 'default') {
+      Notification.requestPermission().catch(() => {});
+    }
+  }
+};
+
+const triggerBrowserPopupNotification = (title, bodyText, onClickFocus) => {
+  if (typeof window === 'undefined' || !('Notification' in window)) return;
+  if (Notification.permission !== 'granted') return;
+
+  try {
+    const notif = new Notification(title, {
+      body: bodyText,
+      icon: encodeURI(LOGO_URL),
+      badge: encodeURI(LOGO_URL),
+      tag: 'timkopi-new-alert',
+      renotify: true,
+      silent: true, // Suara sudah diputar oleh playCustomBellAlert()
+    });
+
+    notif.onclick = () => {
+      window.focus();
+      if (typeof onClickFocus === 'function') onClickFocus();
+      notif.close();
+    };
+  } catch (e) {}
+};
+
+const playCustomBellAlert = (onBlocked = null) => {
+  try {
+    const audio = new Audio(CUSTOM_BELL_URL);
+    audio.volume = 1;
+    audio.muted = false;
+
+    const p = audio.play();
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        audioUnlocked = true;
+      }).catch(() => {
+        if (typeof onBlocked === 'function') onBlocked();
+      });
+    }
+  } catch (e) {
+    if (typeof onBlocked === 'function') onBlocked();
+  }
+};
+
+const extractOrderKey = (o) => {
+  if (!o || typeof o !== 'object') return '';
+  const code = String(o.order_id || o.id || '').trim();
+  if (code) return code;
+  const fallback = `${o.waktu || o.created_at || ''}_${o.nama_pemesan || ''}_${o.total || ''}`.trim();
+  return fallback !== '__' ? fallback : '';
+};
+
+const extractReservasiKey = (r) => {
+  if (!r || typeof r !== 'object') return '';
+  const code = String(r.kode_booking || r.id || '').trim();
+  if (code) return code;
+  const fallback = `${r.tanggal_acara || ''}_${r.jam_acara || ''}_${r.nama_pemesan || ''}`.trim();
+  return fallback !== '__' ? fallback : '';
 };
 
 const isOrderFromToday = (ord) => {
@@ -126,6 +193,8 @@ export default function AdminPage() {
 
   const [loading, setLoading] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [newOrderAlertIds, setNewOrderAlertIds] = useState([]);
+  const [newReservasiAlertIds, setNewReservasiAlertIds] = useState([]);
   const [deletingOrderId, setDeletingOrderId] = useState(null);
 
   const [orders, setOrders] = useState([]);
@@ -143,7 +212,26 @@ export default function AdminPage() {
   const [qrTableEnd, setQrTableEnd] = useState(8);
   const [downloadingMeja, setDownloadingMeja] = useState(null);
 
-  const prevBranchOrderCountRef = useRef(null);
+  const soundEnabledRef = useRef(true);
+  const knownOrderIdsRef = useRef(null);
+  const knownReservasiIdsRef = useRef(null);
+
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+  }, [soundEnabled]);
+
+  useEffect(() => {
+    getSharedBellAudio();
+    const handleFirstInteraction = () => {
+      unlockBellAudio();
+    };
+    window.addEventListener('pointerdown', handleFirstInteraction, { passive: true });
+    window.addEventListener('keydown', handleFirstInteraction, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', handleFirstInteraction);
+      window.removeEventListener('keydown', handleFirstInteraction);
+    };
+  }, []);
 
   useEffect(() => {
     const handleAfterPrint = () => {
@@ -152,6 +240,77 @@ export default function AdminPage() {
     window.addEventListener('afterprint', handleAfterPrint);
     return () => window.removeEventListener('afterprint', handleAfterPrint);
   }, []);
+
+  const checkNewEntriesAndRing = useCallback((latestOrders, latestReservasi) => {
+    if (!authSession) return;
+
+    const matchesSessionBranch = (cabangStr) =>
+      authSession.role === 'owner'
+        ? true
+        : String(cabangStr || '').toLowerCase().includes(authSession.branchName.toLowerCase());
+
+    let shouldRing = false;
+
+    // 1. Cek Pesanan Baru Sesuai Cabang Sesi
+    if (Array.isArray(latestOrders)) {
+      const relevantOrders = latestOrders.filter((o) => matchesSessionBranch(o.cabang));
+      const currentOrderIds = new Set(relevantOrders.map(extractOrderKey).filter(Boolean));
+
+      if (knownOrderIdsRef.current === null) {
+        knownOrderIdsRef.current = currentOrderIds;
+      } else if (!(currentOrderIds.size === 0 && knownOrderIdsRef.current.size > 0)) {
+        const freshOrderIds = [];
+        currentOrderIds.forEach((id) => {
+          if (!knownOrderIdsRef.current.has(id)) {
+            freshOrderIds.push(id);
+          }
+        });
+        currentOrderIds.forEach((id) => knownOrderIdsRef.current.add(id));
+
+        if (freshOrderIds.length > 0 && soundEnabledRef.current) {
+          shouldRing = true;
+          setNewOrderAlertIds((prev) => Array.from(new Set([...freshOrderIds, ...prev])));
+          triggerBrowserPopupNotification(
+            '☕ Pesanan Baru Tim Kopi!',
+            `Order masuk (${authSession.branchName === 'Semua' ? 'Pusat' : authSession.branchName}): ${freshOrderIds.join(', ')}`,
+            () => setActiveTab('orders')
+          );
+        }
+      }
+    }
+
+    // 2. Cek Reservasi Baru Sesuai Cabang Sesi
+    if (Array.isArray(latestReservasi)) {
+      const relevantReservasi = latestReservasi.filter((r) => matchesSessionBranch(r.cabang));
+      const currentRsvIds = new Set(relevantReservasi.map(extractReservasiKey).filter(Boolean));
+
+      if (knownReservasiIdsRef.current === null) {
+        knownReservasiIdsRef.current = currentRsvIds;
+      } else if (!(currentRsvIds.size === 0 && knownReservasiIdsRef.current.size > 0)) {
+        const freshRsvIds = [];
+        currentRsvIds.forEach((id) => {
+          if (!knownReservasiIdsRef.current.has(id)) {
+            freshRsvIds.push(id);
+          }
+        });
+        currentRsvIds.forEach((id) => knownReservasiIdsRef.current.add(id));
+
+        if (freshRsvIds.length > 0 && soundEnabledRef.current) {
+          shouldRing = true;
+          setNewReservasiAlertIds((prev) => Array.from(new Set([...freshRsvIds, ...prev])));
+          triggerBrowserPopupNotification(
+            '📅 Reservasi Baru Tim Kopi!',
+            `Booking masuk: ${freshRsvIds.join(', ')}`,
+            () => setActiveTab('reservasi')
+          );
+        }
+      }
+    }
+
+    if (shouldRing) {
+      playCustomBellAlert();
+    }
+  }, [authSession]);
 
   const handlePrintReceipt = (orderObj) => {
     setReceiptOrder(orderObj);
@@ -162,6 +321,8 @@ export default function AdminPage() {
 
   const handleLogin = (e) => {
     e.preventDefault();
+    unlockBellAudio();
+    requestBrowserNotificationPermission();
     const matchedRole = PIN_ROLES[pinInput.trim()];
     if (matchedRole) {
       sessionStorage.setItem('timkopi_admin_session', JSON.stringify(matchedRole));
@@ -174,7 +335,8 @@ export default function AdminPage() {
         setStockBranchId('sukajati');
       }
       setPinError(false);
-      prevBranchOrderCountRef.current = null;
+      knownOrderIdsRef.current = null;
+      knownReservasiIdsRef.current = null;
     } else {
       setPinError(true);
     }
@@ -184,10 +346,12 @@ export default function AdminPage() {
     sessionStorage.removeItem('timkopi_admin_session');
     setAuthSession(null);
     setPinInput('');
-    prevBranchOrderCountRef.current = null;
+    knownOrderIdsRef.current = null;
+    knownReservasiIdsRef.current = null;
   };
 
-  const fetchAllAdminData = async (silent = false) => {
+  const fetchAllAdminData = useCallback(async (silent = false) => {
+    if (!authSession) return;
     if (!silent) setLoading(true);
     try {
       const [initRes, ordersRes, rsvRes] = await Promise.allSettled([
@@ -200,57 +364,73 @@ export default function AdminPage() {
         setMenuList(initRes.value.menu.map(normalizeMenuItem));
       }
 
-      let latestOrders = [];
+      let latestOrders = null;
+      let latestReservasi = null;
+
       if (ordersRes.status === 'fulfilled' && ordersRes.value) {
         if (Array.isArray(ordersRes.value.orders)) {
           latestOrders = ordersRes.value.orders;
-          setOrders(latestOrders);
+          setOrders((prev) =>
+            JSON.stringify(prev) === JSON.stringify(latestOrders) ? prev : latestOrders
+          );
         }
         if (Array.isArray(ordersRes.value.reservasi)) {
-          setReservasi(ordersRes.value.reservasi);
+          latestReservasi = ordersRes.value.reservasi;
         }
       }
 
       if (rsvRes.status === 'fulfilled' && Array.isArray(rsvRes.value?.reservasi)) {
-        setReservasi(rsvRes.value.reservasi);
+        latestReservasi = rsvRes.value.reservasi;
       }
 
-      if (authSession && latestOrders.length > 0) {
-        const relevantOrders = latestOrders.filter((o) =>
-          authSession.role === 'owner'
-            ? true
-            : String(o.cabang || '').toLowerCase().includes(authSession.branchName.toLowerCase())
+      if (latestReservasi !== null) {
+        setReservasi((prev) =>
+          JSON.stringify(prev) === JSON.stringify(latestReservasi) ? prev : latestReservasi
         );
-
-        if (
-          prevBranchOrderCountRef.current !== null &&
-          relevantOrders.length > prevBranchOrderCountRef.current &&
-          soundEnabled
-        ) {
-          playNotificationChime();
-        }
-        prevBranchOrderCountRef.current = relevantOrders.length;
       }
+
+      checkNewEntriesAndRing(latestOrders, latestReservasi);
     } catch (err) {
       if (!silent) console.error('Gagal memuat data admin:', err);
     } finally {
       if (!silent) setLoading(false);
     }
-  };
+  }, [authSession, checkNewEntriesAndRing]);
 
   useEffect(() => {
     if (!authSession) return;
     fetchAllAdminData(false);
 
+    // Tetap berjalan di latar belakang meskipun pindah ke tab lain (tanpa filter visibilityState)
     const interval = setInterval(() => {
+      fetchAllAdminData(true);
+    }, 8000);
+
+    const handleVisibilityOrFocus = () => {
       if (document.visibilityState === 'visible') {
         fetchAllAdminData(true);
       }
-    }, 12000);
+    };
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    window.addEventListener('focus', handleVisibilityOrFocus);
 
-    return () => clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authSession, soundEnabled]);
+    let channel = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+      channel = new BroadcastChannel('timkopi_store_sync');
+      channel.onmessage = (event) => {
+        if (event?.data?.type === 'NEW_ORDER_CREATED' || event?.data?.type === 'NEW_RESERVASI_CREATED') {
+          fetchAllAdminData(true);
+        }
+      };
+    }
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      if (channel) channel.close();
+    };
+  }, [authSession, fetchAllAdminData]);
 
   const handleUpdateOrderStatus = async (orderId, newStatus) => {
     setOrders((prev) =>
@@ -287,7 +467,10 @@ export default function AdminPage() {
         alert('Gagal menghapus pesanan: ' + res.error);
         setOrders(previousOrders);
       } else {
-        prevBranchOrderCountRef.current = null;
+        if (knownOrderIdsRef.current) {
+          knownOrderIdsRef.current.delete(String(orderId).trim());
+        }
+        setNewOrderAlertIds((prev) => prev.filter((id) => id !== String(orderId).trim()));
       }
     } catch (e) {
       alert('Terjadi kendala saat menghapus pesanan.');
@@ -666,19 +849,24 @@ export default function AdminPage() {
                 </span>
               </div>
               <p className="text-[11px] text-[#7A6B5D]">
-                Auto-refresh aktif (12 dtk) • {authSession.role === 'owner' ? 'Akses Lintas 4 Cabang' : `Terkunci Khusus Cabang ${authSession.branchName}`}
+                Background Live Sync aktif (8 dtk) • {authSession.role === 'owner' ? 'Akses Lintas 4 Cabang' : `Terkunci Khusus Cabang ${authSession.branchName}`}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => {
-                setSoundEnabled(!soundEnabled);
-                if (!soundEnabled) playNotificationChime();
+                const nextState = !soundEnabled;
+                setSoundEnabled(nextState);
+                if (nextState) {
+                  audioUnlocked = true;
+                  requestBrowserNotificationPermission();
+                  playCustomBellAlert();
+                }
               }}
-              title="Bunyi Notifikasi Pesanan Baru"
+              title="Bunyi & Pop-up Notifikasi Pesanan Baru (bel-order.mp3)"
               className={`border text-xs font-bold px-3 py-2 rounded-full transition ${
                 soundEnabled
                   ? 'bg-[#E9F5EE] border-[#B8DEC7] text-[#1F7A44]'
@@ -687,6 +875,26 @@ export default function AdminPage() {
             >
               {soundEnabled ? '🔔 Bel Aktif' : '🔕 Bisukan'}
             </button>
+
+            {soundEnabled && (
+              <button
+                type="button"
+                onClick={() => {
+                  requestBrowserNotificationPermission();
+                  playCustomBellAlert();
+                  triggerBrowserPopupNotification(
+                    '☕ Tes Bel Tim Kopi!',
+                    'Suara bel-order.mp3 dan pop-up notifikasi latar belakang aktif.',
+                    () => setActiveTab('orders')
+                  );
+                }}
+                title="Tes suara bel-order.mp3 & pop-up notifikasi"
+                className="bg-[#EFE5D8] hover:bg-[#E2D1BC] border border-[#DEC9AF] text-[#8C4E18] text-xs font-bold px-3 py-2 rounded-full transition"
+              >
+                🔊 Tes
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => fetchAllAdminData(false)}
@@ -713,6 +921,72 @@ export default function AdminPage() {
       </header>
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-6">
+        {/* ALERT STRIP PESANAN BARU */}
+        {newOrderAlertIds.length > 0 && (
+          <div className="no-print mb-4 bg-[#EFE5D8] border border-[#A86224]/50 rounded-2xl p-4 flex flex-wrap justify-between items-center gap-3 shadow-xs">
+            <div>
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#A86224]">
+                🔔 Pesanan Baru Masuk!
+              </p>
+              <p className="text-sm font-bold text-[#1E1611]">
+                Order: {newOrderAlertIds.join(', ')}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  playCustomBellAlert();
+                  setActiveTab('orders');
+                }}
+                className="bg-[#1E1611] hover:bg-[#A86224] text-[#FAF7F2] text-xs font-bold px-3.5 py-2 rounded-full transition"
+              >
+                Lihat Pesanan &amp; Bunyikan
+              </button>
+              <button
+                type="button"
+                onClick={() => setNewOrderAlertIds([])}
+                className="bg-[#FAF7F2] border border-[#D6CBB9] text-[#5C4D40] hover:text-[#1E1611] text-xs font-bold px-3 py-2 rounded-full transition"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* ALERT STRIP RESERVASI BARU */}
+        {newReservasiAlertIds.length > 0 && (
+          <div className="no-print mb-4 bg-[#E9F5EE] border border-[#1F7A44]/40 rounded-2xl p-4 flex flex-wrap justify-between items-center gap-3 shadow-xs">
+            <div>
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#1F7A44]">
+                📅 Reservasi Baru Masuk!
+              </p>
+              <p className="text-sm font-bold text-[#1E1611]">
+                Booking: {newReservasiAlertIds.join(', ')}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  playCustomBellAlert();
+                  setActiveTab('reservasi');
+                }}
+                className="bg-[#1F7A44] hover:bg-[#176135] text-white text-xs font-bold px-3.5 py-2 rounded-full transition"
+              >
+                Lihat Reservasi
+              </button>
+              <button
+                type="button"
+                onClick={() => setNewReservasiAlertIds([])}
+                className="bg-[#FAF7F2] border border-[#D6CBB9] text-[#5C4D40] hover:text-[#1E1611] text-xs font-bold px-3 py-2 rounded-full transition"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="no-print grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
           <div className="bg-[#FAF7F2] border border-[#DFD6C7] rounded-2xl p-4 shadow-xs">
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#1F7A44]">
@@ -894,7 +1168,7 @@ export default function AdminPage() {
                           {parsedItems ? (
                             parsedItems.map((it, i) => (
                               <p key={i}>
-                                • {it.nama} <strong>({it.qty}x)</strong> — Rp {Number(it.harga * it.qty).toLocaleString('id-ID')}
+                                - {it.nama} <strong>({it.qty}x)</strong> — Rp {Number(it.harga * it.qty).toLocaleString('id-ID')}
                               </p>
                             ))
                           ) : (
